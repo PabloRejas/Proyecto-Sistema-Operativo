@@ -1,0 +1,30 @@
+#ifndef UTILS_BASE_H_
+#define UTILS_BASE_H_
+
+// Librería estándar
+#include <assert.h>
+#include <errno.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+
+
+// Commons
+#include <commons/config.h>
+#include <commons/log.h>
+#include <commons/string.h>
+
+
+/*
+ * El logger se usa en todos lados. Si no fuera global habría que pasarlo como
+ * parámetro a la mayoría de funciones del sistema.
+ */
+extern t_log *logger;
+
+
+// Crea un directorio, si es que este no existe. Similar al comando mkdir.
+void crear_directorio(const char *nombre);
+
+#endif
