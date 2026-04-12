@@ -62,3 +62,6 @@ dkms.conf
 
 # Archivo de configuración para mi LSP (Language Server Protocol)
 compile_flags.txt
+
+# Dev Container (Configuracion personal)
+.devcontainer/
