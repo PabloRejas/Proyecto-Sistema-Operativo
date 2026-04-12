@@ -29,10 +29,13 @@ typedef struct {
 
 
 typedef struct {
-    uint32_t id;
-    Registros reg;
-    t_config *conf;
-    int sock_kernel_scheduler;
+    uint32_t identificador;
+    Registros registros;
+    t_config *config;
+    int socket_kernel_scheduler,
+        socket_kernel_memory,
+        *sockets_memory_stick; // Un array dinámico? Una estructura de servidor
+                               // multihilo como la que hice en mi tp anterior?
 } CPU;
 
 #endif
