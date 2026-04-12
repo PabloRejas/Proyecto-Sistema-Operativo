@@ -32,6 +32,7 @@ typedef struct {
     uint32_t id;
     Registros reg;
     t_config *conf;
+    int sock_kernel_scheduler;
 } CPU;
 
 #endif
