@@ -9,7 +9,7 @@ int main(int argc, char* argv[]) {
     // Leer argumentos de consola
     if (argc != 3) {
         fprintf(stderr, "Uso: %s [Archivo Config] [Identificador]\n", *argv);
-        abort();
+        exit(EXIT_FAILURE);
     }
     char *const config_file = argv[1];
     cpu.id = strtoul(argv[2], NULL, 10);
@@ -26,13 +26,11 @@ int main(int argc, char* argv[]) {
     cpu.conf = config_create(config_file);
     if (!cpu.conf) {
         fprintf(stderr, "Error config_create(\"%s\") (¿No existe el archivo?)\n", config_file);
-        abort();
+        exit(EXIT_FAILURE);
     }
-    { // Iniciar logger
-        const t_log_level log_level = log_level_from_string(config_get_string_value(cpu.conf, "LOG_LEVEL"));
-        logger = log_create(log_file, log_name, true, log_level);
-    }
+    iniciar_logger(log_file, log_name, cpu.conf);
 
+    log_debug(logger, "El logger funciona");
 
     // ¿Lo borro? xD
     saludar(log_name);

@@ -2,6 +2,14 @@
 
 t_log *logger;
 
+void iniciar_logger(char *log_file, char *log_name, t_config *config) {
+    const t_log_level log_level = log_level_from_string(config_get_string_value(config, "LOG_LEVEL"));
+    logger = log_create(log_file, log_name, true, log_level);
+    if (!logger) {
+        fprintf(stderr, "Error log_create(\"%s\", \"%s\", ...)\n", log_file, log_name);
+        exit(EXIT_FAILURE);
+    }
+}
 
 void crear_directorio(const char *nombre) {
     struct stat st = {0};

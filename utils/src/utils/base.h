@@ -23,6 +23,8 @@
  */
 extern t_log *logger;
 
+// Requiere de un config inicializado con config_create para poder leer el LOG_LEVEL
+void iniciar_logger(char *log_file, char *log_name, t_config *config);
 
 // Crea un directorio, si es que este no existe. Similar al comando mkdir.
 void crear_directorio(const char *nombre);
