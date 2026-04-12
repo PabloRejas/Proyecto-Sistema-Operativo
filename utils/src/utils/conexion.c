@@ -76,7 +76,7 @@ int crear_conexion(const char *ip, const char *puerto) {
 
     error = connect(fd, addr->ai_addr, addr->ai_addrlen);
     if (errno == ECONNREFUSED) {
-        log_error(logger, "Conexión rechazada en %s:%s ¿El server no está iniciado?\n", ip, puerto);
+        log_error(logger, "Conexión rechazada en %s:%s ¿El server no está iniciado?", ip, puerto);
         exit(EXIT_FAILURE);
     }
     if (error != 0)
