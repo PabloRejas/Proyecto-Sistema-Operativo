@@ -1,6 +1,6 @@
 #include "conexion.h"
 
-//----------- Funciones de SERVIDOR --------------
+//----------- Funciones de SERVIDOR -----------------------------
 int iniciar_servidor(const char *puerto){
 
     struct addrinfo hints = {0}, *addr;
@@ -30,9 +30,9 @@ int esperar_cliente(int fd_servidor) {
     return fd_cliente;
 }
 
-//-------------- Funciones de CLIENTE -----------------
+//-------------- Funciones de CLIENTE -----------------------------------
 int crear_conexion(const char *ip, const char *puerto) {
-    
+
     struct addrinfo hints = {0}, *addr;
     hints.ai_family   = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
@@ -46,3 +46,26 @@ int crear_conexion(const char *ip, const char *puerto) {
     return fd;
 }
 
+// -------------- HANDSHAKE y CODIGOS ----------------------------------
+// necesario para enviar/recibir op_codes entre modulos
+
+void enviar_codigo(int fd, op_code cod) {
+    int c = (int)cod;
+    send(fd, &c, sizeof(int), 0);
+}
+
+void enviar_handshake(int fd, op_code quien_soy) {
+    enviar_codigo(fd, quien_soy);
+}
+
+op_code recibir_handshake(int fd) {
+    return recibir_codigo(fd); //LUCAS: mas tarde implementare su logica
+}
+
+void liberar_conexion(int fd) {
+    close(fd);
+}
+
+// ---------------- Funciones de paquete (pendiente)
+//LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
+// Ahi es donde tenemos que aplicar lo de serializacion xd
