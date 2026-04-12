@@ -75,6 +75,10 @@ int crear_conexion(const char *ip, const char *puerto) {
        finalizar_con_error("socket", __FUNCTION__, puerto);
 
     error = connect(fd, addr->ai_addr, addr->ai_addrlen);
+    if (errno == ECONNREFUSED) {
+        log_error(logger, "Conexión rechazada en %s:%s ¿El server no está iniciado?\n", ip, puerto);
+        exit(EXIT_FAILURE);
+    }
     if (error != 0)
         finalizar_con_error("connect", __FUNCTION__, puerto);
 
