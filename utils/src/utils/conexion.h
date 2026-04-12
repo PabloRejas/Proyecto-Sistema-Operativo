@@ -1,14 +1,11 @@
 #ifndef __CONEXION_H__
 #define __CONEXION_H__
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "base.h"
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <arpa/inet.h>
-#include <stdint.h>
 
 // para los mensajes entre modulos
 typedef enum{

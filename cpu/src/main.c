@@ -1,4 +1,5 @@
 #include <utils/hello.h>
+#include <utils/conexion.h>
 
 #include "cpu.h"
 
@@ -29,8 +30,13 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     }
     iniciar_logger(log_file, log_name, cpu.conf);
-
     log_debug(logger, "El logger funciona");
+
+    { // TEST: Intentar conectarse a Kernel Scheduler
+        const char *ip = config_get_string_value(cpu.conf, "IP_KERNEL_SCHEDULER");
+        const char *puerto = config_get_string_value(cpu.conf, "PUERTO_KERNEL_SCHEDULER");
+        cpu.sock_kernel_scheduler = crear_conexion(ip, puerto);
+    }
 
     // ¿Lo borro? xD
     saludar(log_name);

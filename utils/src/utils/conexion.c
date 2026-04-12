@@ -1,5 +1,21 @@
 #include "conexion.h"
 
+/*
+ * Manejo de errores genérico para las conexiones
+ *
+ * funcion: función que dio error
+ * donde: dónde se llamó a la función que dio error. Se puede usar __FUNCTION__
+ */
+static void finalizar_con_error(const char *funcion, const char *donde, const char *puerto) {
+    assert(logger != NULL);
+
+    log_error(
+        logger, "ERROR %s en %s: %s [puerto=%s]",
+        funcion, donde, strerror(errno), puerto
+    );
+    exit(EXIT_FAILURE);
+}
+
 //----------- Funciones de SERVIDOR -----------------------------
 int iniciar_servidor(const char *puerto){
 
@@ -8,18 +24,31 @@ int iniciar_servidor(const char *puerto){
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
 
-    getaddrinfo(NULL, puerto, &hints, &addr);
+    int error = getaddrinfo(NULL, puerto, &hints, &addr);
+    if (error != 0)
+        finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
 
     int fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
+    if (fd == -1)
+        finalizar_con_error("socket", __FUNCTION__, puerto);
+
     // Asociamos el Socket a un puerto
     int opt = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt));
+
     // Escuchamos las conexiones entrantes
-    bind(fd, addr->ai_addr, addr->ai_addrlen);
-    listen(fd, SOMAXCONN);
+    error = bind(fd, addr->ai_addr, addr->ai_addrlen);
+    if(error != 0)
+        finalizar_con_error("bind", __FUNCTION__, puerto);
+
+    error = listen(fd, SOMAXCONN);
+    if(error != 0)
+        finalizar_con_error("listen", __FUNCTION__, puerto);
+
     freeaddrinfo(addr);
 
-    printf("Servidor escuchando en puerto %s\n", puerto);
+    assert(logger != NULL);
+    log_debug(logger, "Servidor escuchando en puerto %s\n", puerto);
     return fd;
 }
 
@@ -37,10 +66,18 @@ int crear_conexion(const char *ip, const char *puerto) {
     hints.ai_family   = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
 
-    getaddrinfo(ip, puerto, &hints, &addr);
+    int error = getaddrinfo(ip, puerto, &hints, &addr);
+    if (error != 0)
+        finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
 
     int fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-    connect(fd, addr->ai_addr, addr->ai_addrlen);
+    if (fd == -1)
+       finalizar_con_error("socket", __FUNCTION__, puerto);
+
+    error = connect(fd, addr->ai_addr, addr->ai_addrlen);
+    if (error != 0)
+        finalizar_con_error("connect", __FUNCTION__, puerto);
+
     freeaddrinfo(addr);
 
     return fd;
@@ -59,7 +96,8 @@ void enviar_handshake(int fd, op_code quien_soy) {
 }
 
 op_code recibir_handshake(int fd) {
-    return recibir_codigo(fd); //LUCAS: mas tarde implementare su logica
+    // MARCOS: comenté la función (sólo para que me compile xd)
+    return -1; // recibir_codigo(fd); //LUCAS: mas tarde implementare su logica
 }
 
 void liberar_conexion(int fd) {

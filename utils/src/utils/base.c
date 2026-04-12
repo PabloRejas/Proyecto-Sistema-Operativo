@@ -1,6 +1,6 @@
 #include "base.h"
 
-t_log *logger;
+t_log *logger = NULL;
 
 void iniciar_logger(char *log_file, char *log_name, t_config *config) {
     const t_log_level log_level = log_level_from_string(config_get_string_value(config, "LOG_LEVEL"));
