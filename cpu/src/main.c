@@ -1,5 +1,4 @@
 #include <utils/hello.h>
-#include <utils/conexion.h>
 
 #include "cpu.h"
 
@@ -32,11 +31,11 @@ int main(int argc, char* argv[]) {
     iniciar_logger(log_file, log_name, cpu.config);
     log_debug(logger, "El logger funciona");
 
-    { // TEST: Intentar conectarse a Kernel Scheduler
-        const char *ip = config_get_string_value(cpu.config, "IP_KERNEL_SCHEDULER");
-        const char *puerto = config_get_string_value(cpu.config, "PUERTO_KERNEL_SCHEDULER");
-        cpu.socket_kernel_scheduler = crear_conexion(ip, puerto);
-    }
+    cpu.socket_kernel_scheduler =
+        conectar_modulo_a_cpu(cpu.config, "IP_KERNEL_SCHEDULER", "PUERTO_KERNEL_SCHEDULER");
+
+    cpu.socket_kernel_memory =
+        conectar_modulo_a_cpu(cpu.config, "IP_KERNEL_MEMORY", "PUERTO_KERNEL_MEMORY");
 
     // ¿Lo borro? xD
     saludar(log_name);

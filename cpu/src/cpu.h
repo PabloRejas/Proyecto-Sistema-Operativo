@@ -2,6 +2,7 @@
 #define CPU_LOG_H_
 
 #include <utils/base.h>
+#include <utils/conexion.h>
 
 
 typedef struct {
@@ -37,5 +38,8 @@ typedef struct {
         *sockets_memory_stick; // Un array dinámico? Una estructura de servidor
                                // multihilo como la que hice en mi tp anterior?
 } CPU;
+
+// Realiza el handshake inicial con un módulo. Retorna el socket
+int conectar_modulo_a_cpu(t_config *config, char *ip_key, char *puerto_key);
 
 #endif
