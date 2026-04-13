@@ -100,6 +100,8 @@ void enviar_handshake(int fd, op_code quien_soy) {
 }
 
 op_code recibir_handshake(int fd) {
+    
+    //recv(fd, &fd, sizeof(int), 0);
     // MARCOS: comenté la función (sólo para que me compile xd)
     return -1; // recibir_codigo(fd); //LUCAS: mas tarde implementare su logica
 }
