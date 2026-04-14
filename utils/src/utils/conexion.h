@@ -1,5 +1,6 @@
 #ifndef __CONEXION_H__
 #define __CONEXION_H__
+#define CLIENTE_DESCONECTADO ((op_code)-1)
 
 #include "base.h"
 #include <unistd.h>

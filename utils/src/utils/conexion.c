@@ -1,5 +1,4 @@
 #include "conexion.h"
-#define CLIENTE_DESCONECTADO ((op_code)-1) 
 
 /*
  * Manejo de errores genérico para las conexiones
