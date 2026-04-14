@@ -1,3 +1,12 @@
+/* 
+========================================================
+LUCAS: Voy a probar otra opcion, teniendo en cuenta lo de la Guia 
+y los consejos de los ayudantes de catedra de hacer nodukaruzacion
+Osea separar el código por responsabilidades xd
+
+igualmente te lo  dejo comentado por si cambiamos de idea, o falla  algo
+======================================================
+
 #include <utils/hello.h>
 #include <utils/conexion.h>
 #include "kernel_memory.h"
@@ -85,3 +94,4 @@ int main(int argc, char* argv[]) {
     return 0;
 }
 
+*/

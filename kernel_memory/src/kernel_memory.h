@@ -1,3 +1,11 @@
+/* 
+========================================================
+LUCAS: Voy a probar otra opcion, teniendo en cuenta lo de la Guia 
+y los consejos de los ayudantes de catedra de hacer nodukaruzacion
+Osea separar el código por responsabilidades xd
+
+igualmente te lo  dejo comentado por si cambiamos de idea, o falla  algo
+======================================================
 #ifndef KERNEL_MEMORY__H_
 #define KERNEL_MEMORY_H_
 
@@ -35,3 +43,4 @@ extern uint32_t COMPACTION_DELAY;
 extern char* SCRIPTS_BASEPATH;
 
 #endif 
+*/
