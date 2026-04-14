@@ -22,15 +22,16 @@ typedef enum{
 
 // Funciones de SERVIDOR
 int iniciar_servidor(const char *puerto);
-int esperar_cliente(int fd_servidor);
+int esperar_cliente(int socket_servidor);
 
 //Funciones de CLIENTE
 int crear_conexion(const char *ip, const char *puerto);
 
-// Para Handshake y codigos que se envie mas adelante
-void enviar_handshake(int fd, op_code quien_soy);
-op_code recibir_handshake(int fd);
-void enviar_codigo(int fd, op_code cod);
-void liberar_conexion(int fd);
+// HANDSHAKE y CODIGO
+void enviar_handshake(int socket_descriptor, op_code quien_soy);
+op_code recibir_handshake(int socket_descriptor);
+void enviar_codigo(int socket_descriptor, op_code codigo_operacion);
+op_code recibir_codigo(int socket_descriptor);
+void liberar_conexion(int socket_descriptor);
 
 #endif

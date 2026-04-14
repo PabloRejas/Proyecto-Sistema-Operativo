@@ -1,4 +1,5 @@
 #include "conexion.h"
+#define CLIENTE_DESCONECTADO ((op_code)-1) 
 
 /*
  * Manejo de errores genérico para las conexiones
@@ -19,62 +20,70 @@ static void finalizar_con_error(const char *funcion, const char *donde, const ch
 //----------- Funciones de SERVIDOR -----------------------------
 int iniciar_servidor(const char *puerto){
 
-    struct addrinfo hints = {0}, *addr;
+    struct addrinfo hints = {0}, *direccion_servidor;
     hints.ai_family = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
     hints.ai_flags = AI_PASSIVE;
 
-    int error = getaddrinfo(NULL, puerto, &hints, &addr);
+    int error = getaddrinfo(NULL, puerto, &hints, &direccion_servidor);
     if (error != 0)
         finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
 
-    int fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-    if (fd == -1)
+    int socket_servidor = socket(
+        direccion_servidor->ai_family, 
+        direccion_servidor->ai_socktype, 
+        direccion_servidor->ai_protocol
+    );
+    if (socket_servidor == -1)
         finalizar_con_error("socket", __FUNCTION__, puerto);
 
     // Asociamos el Socket a un puerto
-    int opt = 1;
-    setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &opt, sizeof(opt));
+    int opcion_reutilizar = 1;
+    setsockopt(socket_servidor, SOL_SOCKET, SO_REUSEPORT, 
+        &opcion_reutilizar, sizeof(opcion_reutilizar));
 
     // Escuchamos las conexiones entrantes
-    error = bind(fd, addr->ai_addr, addr->ai_addrlen);
+    error = bind(socket_servidor, direccion_servidor->ai_addr, direccion_servidor->ai_addrlen);
     if(error != 0)
         finalizar_con_error("bind", __FUNCTION__, puerto);
 
-    error = listen(fd, SOMAXCONN);
+    error = listen(socket_servidor, SOMAXCONN);
     if(error != 0)
         finalizar_con_error("listen", __FUNCTION__, puerto);
 
-    freeaddrinfo(addr);
+    freeaddrinfo(direccion_servidor);
 
     assert(logger != NULL);
     log_debug(logger, "Servidor escuchando en puerto %s\n", puerto);
-    return fd;
+    return socket_servidor;
 }
 
-int esperar_cliente(int fd_servidor) {
-    int fd_cliente = accept(fd_servidor, NULL, NULL);
-    if (fd_cliente == -1)
+int esperar_cliente(int socket_servidor) {
+    int socket_cliente = accept(socket_servidor, NULL, NULL);
+    if (socket_cliente == -1)
         perror("Error en accept()");
-    return fd_cliente;
+    return socket_cliente;
 }
 
 //-------------- Funciones de CLIENTE -----------------------------------
 int crear_conexion(const char *ip, const char *puerto) {
 
-    struct addrinfo hints = {0}, *addr;
+    struct addrinfo hints = {0}, *direccion_servidor;
     hints.ai_family   = AF_INET;
     hints.ai_socktype = SOCK_STREAM;
 
-    int error = getaddrinfo(ip, puerto, &hints, &addr);
+    int error = getaddrinfo(ip, puerto, &hints, &direccion_servidor);
     if (error != 0)
         finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
 
-    int fd = socket(addr->ai_family, addr->ai_socktype, addr->ai_protocol);
-    if (fd == -1)
+    int socket_descriptor  = socket(
+        direccion_servidor->ai_family, 
+        direccion_servidor->ai_socktype, 
+        direccion_servidor->ai_protocol);
+    if (socket_descriptor  == -1)
        finalizar_con_error("socket", __FUNCTION__, puerto);
 
-    error = connect(fd, addr->ai_addr, addr->ai_addrlen);
+    error = connect(socket_descriptor , direccion_servidor->ai_addr, direccion_servidor->ai_addrlen);
     if (errno == ECONNREFUSED) {
         log_error(logger, "Conexión rechazada en %s:%s ¿El server no está iniciado?", ip, puerto);
         exit(EXIT_FAILURE);
@@ -82,32 +91,37 @@ int crear_conexion(const char *ip, const char *puerto) {
     if (error != 0)
         finalizar_con_error("connect", __FUNCTION__, puerto);
 
-    freeaddrinfo(addr);
+    freeaddrinfo(direccion_servidor);
 
-    return fd;
+    return socket_descriptor ;
 }
 
 // -------------- HANDSHAKE y CODIGOS ----------------------------------
 // necesario para enviar/recibir op_codes entre modulos
 
-void enviar_codigo(int fd, op_code cod) {
-    int c = (int)cod;
-    send(fd, &c, sizeof(int), 0);
+void enviar_codigo(int socket_descriptor, op_code codigo_operacion) {
+    int codigo_como_entero = (int)codigo_operacion;
+    send(socket_descriptor, &codigo_como_entero, sizeof(int), 0);
 }
 
-void enviar_handshake(int fd, op_code quien_soy) {
-    enviar_codigo(fd, quien_soy);
+op_code recibir_codigo(int socket_descriptor) {
+    int codigo_operacion;
+    if (recv(socket_descriptor, &codigo_operacion,
+        sizeof(int), MSG_WAITALL) <= 0)
+        return -1;
+    return (op_code)codigo_operacion;
 }
 
-op_code recibir_handshake(int fd) {
-    
-    //recv(fd, &fd, sizeof(int), 0);
-    // MARCOS: comenté la función (sólo para que me compile xd)
-    return -1; // recibir_codigo(fd); //LUCAS: mas tarde implementare su logica
+void enviar_handshake(int socket_descriptor, op_code quien_soy) {
+    enviar_codigo(socket_descriptor, quien_soy);
 }
 
-void liberar_conexion(int fd) {
-    close(fd);
+op_code recibir_handshake(int socket_descriptor) {
+    return recibir_codigo(socket_descriptor);
+}
+
+void liberar_conexion(int socket_descriptor) {
+    close(socket_descriptor);
 }
 
 // ---------------- Funciones de paquete (pendiente)
