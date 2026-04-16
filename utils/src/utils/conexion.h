@@ -35,4 +35,11 @@ void enviar_codigo(int socket_descriptor, op_code codigo_operacion);
 op_code recibir_codigo(int socket_descriptor);
 void liberar_conexion(int socket_descriptor);
 
+/* Realiza el handshake inicial con el módulo indicado. Retorna el socket.
+ *
+ * nombre_modulo corresponde al nombre indicado en las claves IP_MODULO y
+ * PUERTO_MODULO del archivo config
+ */
+int conectar_modulo(op_code tipo_handshake, t_config *config, char *nombre_modulo);
+
 #endif

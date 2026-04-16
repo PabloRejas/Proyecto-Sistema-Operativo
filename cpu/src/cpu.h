@@ -39,7 +39,4 @@ typedef struct {
                                // multihilo como la que hice en mi tp anterior?
 } CPU;
 
-// Realiza el handshake inicial con un módulo. Retorna el socket
-int conectar_modulo_a_cpu(t_config *config, char *ip_key, char *puerto_key);
-
 #endif

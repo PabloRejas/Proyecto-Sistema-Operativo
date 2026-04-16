@@ -32,10 +32,10 @@ int main(int argc, char* argv[]) {
     log_debug(logger, "El logger funciona");
 
     cpu.socket_kernel_scheduler =
-        conectar_modulo_a_cpu(cpu.config, "IP_KERNEL_SCHEDULER", "PUERTO_KERNEL_SCHEDULER");
+        conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_SCHEDULER");
 
     cpu.socket_kernel_memory =
-        conectar_modulo_a_cpu(cpu.config, "IP_KERNEL_MEMORY", "PUERTO_KERNEL_MEMORY");
+        conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_MEMORY");
 
     // ¿Lo borro? xD
     saludar(log_name);

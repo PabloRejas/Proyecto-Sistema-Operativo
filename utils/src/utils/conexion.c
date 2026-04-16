@@ -123,6 +123,33 @@ void liberar_conexion(int socket_descriptor) {
     close(socket_descriptor);
 }
 
+
+int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+
+    char ip_key[256] = "IP_";
+    char puerto_key[256] = "PUERTO_";
+
+    // Concatenar el nombre del módulo al final
+    strncat(ip_key, nombre_modulo, sizeof(ip_key)-1);
+    strncat(puerto_key, nombre_modulo, sizeof(ip_key)-1);
+
+    const char *ip = config_get_string_value(config, ip_key);
+    const char *puerto = config_get_string_value(config, puerto_key);
+
+    int socket = crear_conexion(ip, puerto);
+
+    enviar_handshake(socket, tipo_handshake);
+
+    op_code respuesta = recibir_handshake(socket);
+    if (respuesta != HANDSHAKE_OK) {
+        log_error(logger, "El handshake falló. opcode de respuesta numérica: %i", respuesta);
+        exit(EXIT_FAILURE);
+    }
+
+    return socket;
+}
+
+
 // ---------------- Funciones de paquete (pendiente)
 //LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
 // Ahi es donde tenemos que aplicar lo de serializacion xd
