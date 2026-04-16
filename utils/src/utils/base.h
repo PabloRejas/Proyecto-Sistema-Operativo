@@ -23,7 +23,10 @@
  */
 extern t_log *logger;
 
-// Requiere de un config inicializado con config_create para poder leer el LOG_LEVEL
+// Wrapper para config_create. Finaliza con un error si no existe el archivo.
+t_config *iniciar_config(char *path_archivo_config);
+
+// Requiere de un config inicializado con iniciar_config para poder leer el LOG_LEVEL
 void iniciar_logger(char *log_file, char *log_name, t_config *config);
 
 // Crea un directorio, si es que este no existe. Similar al comando mkdir.

@@ -8,6 +8,8 @@ int conectar_kernel_memory(void) {
     log_info(logger, "Conectando con Kernel Memory en %s:%s...", ip, puerto);
 
     socket_kernel_memory = crear_conexion(ip, puerto);
+
+    // MARCOS: Esto es código muerto (ver el resultado de la llamada a socket en crear_conexion)
     if (socket_kernel_memory == -1) {
         log_error(logger, "Error conectando con KMemory"); //Prefieren KM o KMemory?? Por si se marean con KS jaja
         return -1;

@@ -2,6 +2,15 @@
 
 t_log *logger = NULL;
 
+t_config *iniciar_config(char *path_archivo_config) {
+    t_config *config = config_create(path_archivo_config);
+    if (!config) {
+        fprintf(stderr, "Error config_create(\"%s\") (¿No existe el archivo?)\n", path_archivo_config);
+        exit(EXIT_FAILURE);
+    }
+    return config;
+}
+
 void iniciar_logger(char *log_file, char *log_name, t_config *config) {
     const t_log_level log_level = log_level_from_string(config_get_string_value(config, "LOG_LEVEL"));
     logger = log_create(log_file, log_name, true, log_level);
