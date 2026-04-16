@@ -25,8 +25,13 @@ function ejecutar () {
 
 printf "\nCompilando todos los módulos...\n\n"
 
+function error_de_compilacion {
+    printf "\nHubo errores de compilación\n\n"
+    exit 1
+}
+
 for modulo in cpu io kernel_memory kernel_scheduler memory_stick swap; do
-    make -C "$modulo"
+    make -C "$modulo" || error_de_compilacion
 done
 
 printf "\nCompilación finalizada. Ejecutando...\n\n"
