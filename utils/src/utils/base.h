@@ -29,6 +29,13 @@ t_config *iniciar_config(char *path_archivo_config);
 // Requiere de un config inicializado con iniciar_config para poder leer el LOG_LEVEL
 void iniciar_logger(char *log_file, char *log_name, t_config *config);
 
+/* Muy parecida a perror de la librería estándar, pero pasando por el logger.
+ *
+ * Ejemplo de uso: log_perror("modulo cpu", "malloc");
+ * Ejemplo de uso: log_perror("funcion_x",  "send");
+ */
+void log_perror(const char *donde, const char *llamada);
+
 // Crea un directorio, si es que este no existe. Similar al comando mkdir.
 void crear_directorio(const char *nombre);
 
