@@ -2,7 +2,7 @@
 
 void buffer_create(Buffer *buffer, uint32_t size) {
     buffer->bytes = malloc(size);
-    if (buffer->bytes) {
+    if (!buffer->bytes) {
         log_perror(__FUNCTION__, "malloc");
         abort();
     }
