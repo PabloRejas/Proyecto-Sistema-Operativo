@@ -1,12 +1,9 @@
-#ifndef MS_INICIALIZAR_H
-#define MS_INICIALIZAR_H
-
 #include "ms_inicializar.h"
 #include "base.h"
 /* puse muchos prinf para manejar errores pero pienso que quizas es mas adecuado manejarlos
 con logs*/
 
-t_memory_stick_config inicializar_memory_stick(char* config_path, char* tamano_arg){
+void inicializar_memory_stick(char* config_path, char* tamano_arg){
     t_config* config = config_create(config_path);
     if(config==NULL){
         printf("Error al leer el archivo de configuración desde %s\n", config_path);
@@ -40,8 +37,9 @@ t_memory_stick_config inicializar_memory_stick(char* config_path, char* tamano_a
     }
 
     config_destroy(config); // libera la memoria del config pq ya no se necesita
-
-    return memory_stick;
 }
 
-#endif // MS_INICIALIZAR_H
+ void ms_iniciar_servidor( t_memory_stick_config* memory_stick) {
+    int socket_servidor = iniciar_servidor(memory_stick->puerto_escucha);
+    log_info(logger, "Escuchando en puerto %d...", memory_stick->puerto_escucha);
+}
