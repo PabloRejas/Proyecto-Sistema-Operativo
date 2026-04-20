@@ -11,10 +11,14 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
         de datos vacia */
     }
     // leer archivo de configuracion
+    //
+    // MARCOS: el log level para qué se va a usar después de que el logger se
+    //         inicie? yo lo borraría
     char *log_level = config_get_string_value(config, "LOG_LEVEL");
     char *puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
 
-    // MARCOS: BUG: nunca inicia el logger. Hay que llamar a la función iniciar_logger()
+    // MARCOS: BUGFIX: nunca iniciaba el logger
+    iniciar_logger("memory_stick.log", "Memory Stick", config);
 
     t_memory_stick_config * memory_stick = malloc(sizeof(t_memory_stick_config)); /*reservar
     memoria para contener el struct del memory stick me permite tener multiples instacias
@@ -24,7 +28,16 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
     // bin/memory_stick varias veces. En el código siempre hay uno solo.
 
     memory_stick->log_level = log_level;
-    memory_stick->puerto_escucha = puerto_escucha;
+    // MARCOS: liberar el config con config_destroy borra sus strings, entonces
+    // tengo que hacer una copia de puerto_escucha para poder usarla después.
+    //
+    // Otra solución es liberar el config antes de terminar el programa (o sea
+    // al final de todo)
+    if (puerto_escucha == NULL) {
+        log_error(logger, "puerto_escucha == NULL");
+        exit(EXIT_FAILURE);
+    }
+    memory_stick->puerto_escucha = strdup(puerto_escucha);
 
     memory_stick->tamaño_stick = atoi(tamano_arg);
     if(memory_stick->tamaño_stick <= 0){
@@ -33,6 +46,7 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
         return NULL;
     }
 
+    // MARCOS: Esto no va al revés?
     if(memory_stick->memoria == NULL){
         printf("No se pude reservar memoria.\n");
         return NULL;

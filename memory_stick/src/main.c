@@ -13,7 +13,7 @@ int main(int argc, char* argv[]) {
     char *const config_path = argv[1];
 
     // Cambiar esto entre 0 y 1
-#if 1
+#if 0
     // Llamadas al código de Coni
     t_memory_stick_config *memory_stick = inicializar_memory_stick(config_path, argv[2]);
     ms_iniciar_servidor(memory_stick);
