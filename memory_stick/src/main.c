@@ -1,6 +1,8 @@
 #include <utils/hello.h>
 #include <utils/conexion.h>
 
+#include "ms_inicializar.h"
+
 int main(int argc, char* argv[]) {
 
 
@@ -10,6 +12,13 @@ int main(int argc, char* argv[]) {
     }
     char *const config_path = argv[1];
 
+    // Cambiar esto entre 0 y 1
+#if 1
+    // Llamadas al código de Coni
+    t_memory_stick_config *memory_stick = inicializar_memory_stick(config_path, argv[2]);
+    ms_iniciar_servidor(memory_stick);
+#else
+    // Código de Pablo
     
     t_config* config = config_create(config_path);
 
@@ -54,4 +63,6 @@ int main(int argc, char* argv[]) {
 
     saludar("memory_stick");
     return 0;
+
+#endif
 }

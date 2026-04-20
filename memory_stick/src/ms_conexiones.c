@@ -11,7 +11,7 @@ void asignar_socket_servidor(t_memory_stick_config* memory_stick, int socket_ser
 
 void ms_conectar_kernel_memory(t_memory_stick_config* memory_stick) {
 
-    void enviar_handshake(memory_stick->socket_servidor /*, y aca?*/);
+    enviar_handshake(memory_stick->socket_servidor, HANDSHAKE_MS);
 
     op_code handshake_recibido = recibir_handshake(memory_stick->socket_servidor);
 
