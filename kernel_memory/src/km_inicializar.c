@@ -1,8 +1,11 @@
 #include "km_base.h"
 
-//variables globales (definicinn real)
+//variables globales (definicion real)
 t_config *config;
 int socket_servidor;
+
+
+
 
 void inicializar_kernel_memory(void) {
     config = config_create("configs/kernel_memory.config");
