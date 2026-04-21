@@ -3,10 +3,19 @@
 
 #include "../../utils/src/utils/conexion.h"
 #include <pthread.h>
+#include "../../utils/src/utils/base.h"
+
 
 //variables globales
 extern t_config *config;
 extern int socket_servidor;
+
+
+
+t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
+t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
+t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
+uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 
 //estructuras del Kernel Memory 
 
@@ -36,30 +45,8 @@ typedef struct {
 
 // los registros del proceso
 
-//OPINION: deberian ir la estructura en el utils, ya que es comun al CPU, y facilitaria la serializacion
-typedef struct {
 
-    uint32_t pc;
 
-    union {
-        uint8_t ax;
-        uint32_t eax;
-    };
-    union {
-        uint8_t bx;
-        uint32_t ebx;
-    };
-    union {
-        uint8_t cx;
-        uint32_t ecx;
-    };
-    union {
-        uint8_t dx;
-        uint32_t edx;
-    };
-    uint32_t si, di;
-
-} Registros;
 
 
 
@@ -67,7 +54,7 @@ typedef struct
 {
     Registros registros; // los registros del proceso
     t_list* tabla_segmentos; // es la lista de segmentos del proceso
-}t_contexto_de_ejecucion_Proceso;
+}t_contexto_Proceso;
 
 
 //contiene la informacion del bloque
@@ -81,10 +68,11 @@ typedef struct {
 typedef struct 
 {
     uint32_t pid; // es el ID del proceso
-    t_contexto_de_ejecucion_Proceso* contexto_de_ejecucion; 
+    t_contexto_Proceso* contexto_de_ejecucion; 
     char* path_instrucciones; // el path del archivo de pseudocodigo del proceso
-    t_list* instrucciones;
+    t_list* instrucciones; // la lista de instrucciones del proceso
 }t_proceso;
+
 
 
 /*

@@ -5,6 +5,7 @@
 #include <utils/conexion.h>
 
 
+/* esta estructura la puse en el utils/base.h asi que no hace falta que este aqui, pero igual lo dejo comentado xd
 typedef struct {
 
     uint32_t pc;
@@ -27,7 +28,7 @@ typedef struct {
     uint32_t si, di;
 
 } Registros;
-
+*/
 
 typedef struct {
     uint32_t identificador;
