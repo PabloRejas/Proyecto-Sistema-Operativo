@@ -9,13 +9,10 @@
 //variables globales
 extern t_config *config;
 extern int socket_servidor;
-
-
-
-t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
-t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
-t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
-uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
+extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
+extern t_list* memory_sticks;  // es una lista de los Mmory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
+extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
+extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 
 //estructuras del Kernel Memory 
 
@@ -32,7 +29,7 @@ typedef struct {
     void* memoria;  //puntero a la memoria asignada
     uint32_t base_global; // el inicio del espacio global
 
-}t_memoria_stick;
+}t_memory_stick;
 
 
  
