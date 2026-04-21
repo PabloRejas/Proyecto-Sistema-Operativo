@@ -18,7 +18,32 @@ typedef enum{
     HANDSHAKE_SWAP,
     HANDSHAKE_OK,
     MENSAJE,
-    PAQUETE
+    PAQUETE,
+ // ----------------- CHECKPOINT 2 --------------------
+    ENVIAR_PID,
+    DEVOLVER_PID,
+    FIN_QUANTUM,
+
+    SOLICITAR_CONTEXTO,
+    ENVIAR_CONTEXTO,
+    SOLICITAR_INTRUCCION,
+    ENVIAR_INSTRUCCION,
+
+    CREAR_PROCESO,
+    FINALIZAR_PROCESO,
+
+    SYSCALL_IO,
+    SYSCALL_MUTEX,
+    SYSCALL_EXIT,
+    SYSCALL_MEM,
+    SYSCALL_INIT_PROC,
+
+    IO_FINALIZADA,
+
+    PEDIDO_COMPACTACION,
+    FIN_COMPACTACION,
+    ESPACIO_LIBRE
+    //Lucas: revisar si falta alguna o sacamos alguna
 } op_code;
 
 // Funciones de SERVIDOR
