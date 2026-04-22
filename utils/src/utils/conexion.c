@@ -183,7 +183,7 @@ void recibir_y_crear_buffer(int socket, Buffer *buffer) {
 
     buffer_create(buffer, buffer->size);
 
-    ok = recibir_bytes(socket, buffer->bytes, buffer->size);
+    ok = recibir_bytes(socket, buffer->bytes + buffer->offset, buffer->size);
     if (!ok)
         goto error;
 
