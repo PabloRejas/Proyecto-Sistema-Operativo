@@ -60,6 +60,14 @@ void enviar_codigo(int socket_descriptor, op_code codigo_operacion);
 op_code recibir_codigo(int socket_descriptor);
 void liberar_conexion(int socket_descriptor);
 
+
+// Wrapper para send. Retorna true si no hubo errores.
+bool enviar_bytes(int socket, const void *bytes, ssize_t cantidad_bytes);
+
+// Wrapper para recv. Retorna true si no hubo errores.
+bool recibir_bytes(int socket, void *bytes, ssize_t cantidad_bytes);
+
+
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.
  *
  * nombre_modulo corresponde al nombre indicado en las claves IP_MODULO y

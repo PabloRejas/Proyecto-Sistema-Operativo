@@ -124,6 +124,50 @@ void liberar_conexion(int socket_descriptor) {
 }
 
 
+bool enviar_bytes(int socket, const void *buf, ssize_t size) {
+    const uint8_t *puntero_bytes = buf;
+    ssize_t bytes_por_enviar = size;
+    ssize_t bytes_enviados;
+
+    while (1) {
+        // Casi siempre (pero NO siempre) se enviarán tantos bytes como pidamos.
+        // Por eso hay que verificar
+        bytes_enviados = send(socket, puntero_bytes, bytes_por_enviar, 0);
+
+        if (bytes_enviados == -1) {
+            log_perror(__FUNCTION__, "send");
+            return false;
+        }
+        if (bytes_enviados >= bytes_por_enviar)
+            return true;
+
+        bytes_por_enviar -= bytes_enviados;
+        puntero_bytes += bytes_enviados;
+    }
+}
+
+bool recibir_bytes(int socket, void *buf, ssize_t size) {
+    uint8_t *puntero_bytes = buf;
+    ssize_t bytes_recibidos;
+    ssize_t bytes_por_recibir = size;
+
+    while (1) {
+        // Casi siempre (pero NO siempre) se recibirán tantos bytes como pidamos.
+        // Por eso hay que verificar
+        bytes_recibidos = recv(socket, puntero_bytes, bytes_por_recibir, 0);
+        if (bytes_recibidos == -1) {
+            log_perror(__FUNCTION__, "recv");
+            return false;
+        }
+        if (bytes_recibidos >= bytes_por_recibir)
+            return true;
+
+        bytes_por_recibir -= bytes_recibidos;
+        puntero_bytes += bytes_recibidos;
+    }
+}
+
+
 int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
 
     char ip_key[256] = "IP_";
