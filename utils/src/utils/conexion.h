@@ -2,7 +2,7 @@
 #define __CONEXION_H__
 #define CLIENTE_DESCONECTADO ((op_code)-1)
 
-#include "base.h"
+#include "serializacion.h"
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netdb.h>
@@ -66,6 +66,14 @@ bool enviar_bytes(int socket, const void *bytes, ssize_t cantidad_bytes);
 
 // Wrapper para recv. Retorna true si no hubo errores.
 bool recibir_bytes(int socket, void *bytes, ssize_t cantidad_bytes);
+
+
+// Enviar por el socket todo el contenido que fue serializado en el buffer
+void enviar_buffer(int socket, const Buffer *buffer);
+
+// Crear un nuevo buffer y copiar en él los datos recibidos por el socket. Debe
+// liberarse la memoria con buffer_destroy.
+void recibir_y_crear_buffer(int socket, Buffer *buffer);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.
