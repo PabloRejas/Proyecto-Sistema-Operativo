@@ -9,7 +9,7 @@ typedef struct {
 
 /* Funciones básicas de Buffer */
 
-// Crea un buffer vacío de tamaño size y offset 0
+// Crea un buffer vacío de tamaño size y offset 0+sizeof(buffer->size)
 void buffer_create(Buffer *buffer, uint32_t size);
 
 // Libera la memoria asociada al buffer

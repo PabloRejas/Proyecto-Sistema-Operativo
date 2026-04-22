@@ -1,12 +1,18 @@
 #include "serializacion.h"
 
 void buffer_create(Buffer *buffer, uint32_t size) {
-    buffer->bytes = malloc(size);
+    buffer->bytes = malloc(size + sizeof(buffer->size));
     if (!buffer->bytes) {
         log_perror(__FUNCTION__, "malloc");
         abort();
     }
-    buffer->offset = 0;
+
+    assert(sizeof(uint32_t) == sizeof(buffer->size));
+
+    // Al principio del buffer se guarda el tamaño del resto del buffer
+    *((uint32_t*)buffer->bytes) = size;
+
+    buffer->offset = sizeof(buffer->size);
     buffer->size = size;
 }
 
