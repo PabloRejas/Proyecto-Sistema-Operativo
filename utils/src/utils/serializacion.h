@@ -2,6 +2,7 @@
 #include "base.h"
 
 #define INICIO_BUFFER ( sizeof(uint32_t) )
+#define buffer_string_size(string) ( sizeof(uint32_t) + strlen(string) )
 
 typedef struct {
     void *bytes;
