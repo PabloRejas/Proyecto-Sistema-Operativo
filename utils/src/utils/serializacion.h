@@ -1,6 +1,8 @@
 #pragma once
 #include "base.h"
 
+#define INICIO_BUFFER ( sizeof(uint32_t) )
+
 typedef struct {
     void *bytes;
     uint32_t offset;
@@ -9,7 +11,7 @@ typedef struct {
 
 /* Funciones básicas de Buffer */
 
-// Crea un buffer vacío de tamaño size y offset 0+sizeof(buffer->size)
+// Crea un buffer vacío de tamaño size y offset=INICIO_BUFFER
 void buffer_create(Buffer *buffer, uint32_t size);
 
 // Libera la memoria asociada al buffer

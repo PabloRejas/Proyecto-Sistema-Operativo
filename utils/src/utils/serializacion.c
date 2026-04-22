@@ -8,11 +8,12 @@ void buffer_create(Buffer *buffer, uint32_t size) {
     }
 
     assert(sizeof(uint32_t) == sizeof(buffer->size));
+    assert(sizeof(uint32_t) == INICIO_BUFFER);
 
     // Al principio del buffer se guarda el tamaño del resto del buffer
     *((uint32_t*)buffer->bytes) = size;
 
-    buffer->offset = sizeof(buffer->size);
+    buffer->offset = INICIO_BUFFER;
     buffer->size = size;
 }
 
