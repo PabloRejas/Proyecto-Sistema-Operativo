@@ -10,7 +10,7 @@
 extern t_config *config;
 extern int socket_servidor;
 extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
-extern t_list* memory_sticks;  // es una lista de los Mmory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
+extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 
@@ -84,16 +84,22 @@ char* obtener_instruccion(uint32_t pid, uint32_t pc);
 
 
 // ESCRITURA DE DATOS EN MEMORIA
-int escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
+u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
 
 //LECTURA DE DATOS EN MEMORIA
-int leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
+u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
 
 
 
 
+//Liberacion de memoria de un proceso
+void destruir_proceso(void* proceso);
 
+//liberacion de memoria de todos los procesos del diccionario de procesos
+void liberar_procesos();
 
+//liberacion de memoria de un memory_stick
+void destruir_memory_stick(void* memory_stick);
 /*
 lucas:Una cosa que vi es que la memoria no es propia de KM
 viene dinamicamente de los MS que se conectan al kernel atraves de la conexion

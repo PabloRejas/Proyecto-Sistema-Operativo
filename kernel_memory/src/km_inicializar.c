@@ -11,6 +11,7 @@ void inicializar_kernel_memory(void) {
     config = config_create("configs/kernel_memory.config");
     iniciar_logger("kernel_memory.log", "KMem", config);
 
+
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
     uint32_t segment_max = config_get_int_value(config, "SEGMENT_MAX_SIZE");
     char *strategy = config_get_string_value(config, "ALLOCATION_STRATEGY");
@@ -23,4 +24,13 @@ void inicializar_kernel_memory(void) {
 
     socket_servidor = iniciar_servidor(puerto);
     log_info(logger, "Escuchando en puerto %s...", puerto);
+}
+
+
+// Inicializa las estructuras de datos globales del Kernel Memory
+void inicializar_estructuras(void) {
+    procesos = dictionary_create();
+    memory_sticks = list_create();
+    t_hueco_de_memorias = list_create();
+    memoria_total = 0;
 }

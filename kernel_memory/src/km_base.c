@@ -1,5 +1,10 @@
 #include "km_base.h"
 
+t_dictionary* procesos;
+t_list* memory_sticks;
+t_list* t_hueco_de_memorias;
+u_int32_t memoria_total;
+
 
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
@@ -85,7 +90,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 
 
 // ESCRITURA DE DATOS EN MEMORIA
-int escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
+u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
 
     //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
@@ -96,14 +101,64 @@ int escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 }
 
 //LECTURA DE DATOS EN MEMORIA
-int leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
+u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
-    log_info(logger,
-        "Pedido de lectura - Direccion lógica: %u - Tamaño: %u bytes",
-        direccion_logica, tamanio);
+    log_info(logger,"Pedido de lectura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
 
      //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
 
     return 0; // OK
 }
 
+
+
+
+
+//LIBERACION DE MEMORIA
+
+//libera toda la memoria ocupada por un proceso
+void destruir_proceso(void* p) {
+ 
+    // las estructuras de commons utilizan punteros genéricos (void*), 
+    //por lo que es necesario convertirlos al tipo t_proceso* para poder acceder al proceso 
+    //esto lo hize para en la funcion liberar_procesos, poder usarla directamente en dictionary_destroy_and_destroy_elements, que recibe una funcion de liberacion de memoria 
+    // y la debe recibir como un puntero generico (void*) 
+    t_proceso* proceso = (t_proceso*) p;
+
+    // liberar path
+    free(proceso->path_instrucciones);
+
+    // liberar instrucciones (cada string)
+    void liberar_instruccion(void* instruccion) {
+        free(instruccion);
+    }
+    list_destroy_and_destroy_elements(proceso->instrucciones, liberar_instruccion);
+
+    // liberar tabla de segmentos (si está vacía igual ok)
+    list_destroy(proceso->contexto_de_ejecucion->tabla_segmentos);
+
+    // liberar contexto
+    free(proceso->contexto_de_ejecucion);
+
+    // liberar proceso
+    free(proceso);
+}
+
+//libera toda la memoria ocupada por todos los procesos
+void liberar_procesos() {
+
+    //libera la memoria de cada proceso del diccionario y luego el propio diccionario
+    dictionary_destroy_and_destroy_elements(procesos, destruir_proceso);
+}
+
+
+void destruir_memory_stick(void* stick) {
+
+    // convertir el puntero genérico a t_memory_stick* para acceder a sus campos
+    t_memory_stick* memory_stick = (t_memory_stick*) stick;
+
+    //libera la memoria asignada al Memory Stick
+    free(memory_stick->memoria);
+
+    free(memory_stick);
+}
