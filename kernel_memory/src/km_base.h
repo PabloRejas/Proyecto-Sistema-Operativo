@@ -71,6 +71,28 @@ typedef struct
 }t_proceso;
 
 
+//DECLARACION/FIRMA DE FUNCIONES
+
+
+//   CREA UN PROCESO 
+// dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
+t_proceso* crear_proceso(uint32_t pid, char* path);
+
+
+//OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
+char* obtener_instruccion(uint32_t pid, uint32_t pc);
+
+
+// ESCRITURA DE DATOS EN MEMORIA
+int escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
+
+//LECTURA DE DATOS EN MEMORIA
+int leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
+
+
+
+
+
 
 /*
 lucas:Una cosa que vi es que la memoria no es propia de KM

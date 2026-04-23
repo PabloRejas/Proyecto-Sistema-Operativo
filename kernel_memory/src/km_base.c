@@ -1,0 +1,109 @@
+#include "km_base.h"
+
+
+//   CREA UN PROCESO 
+// dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
+t_proceso* crear_proceso(uint32_t pid, char* path) {
+
+    //  Crear proceso 
+    t_proceso* proceso = malloc(sizeof(t_proceso));
+
+    proceso->pid = pid;
+    proceso->path_instrucciones = string_duplicate(path); 
+    proceso->instrucciones = list_create();
+
+    //  Crear contexto (todo en 0) 
+    proceso->contexto_de_ejecucion = calloc(1, sizeof(t_contexto_Proceso));
+    proceso->contexto_de_ejecucion->tabla_segmentos = list_create();
+
+    //  Abrir archivo 
+    FILE* file = fopen(path, "r");
+
+    if (file == NULL) {
+        log_error(logger, "No se pudo abrir el archivo: %s", path);
+        free(proceso);
+        return NULL;
+    }
+
+    // Lee las líneas del archivo de pseudocodigo 
+    char* linea = NULL; //getline si recibe el primer parametro como null, asigna memoria dinamicamente con malloc
+    size_t len = 0; //si el segundo parametro es 0, getline asigna memoria y actualiza el valor con el tamaño asignado
+
+    //en vez de usar getline se podia con fgets, pero el buffer debia asignarle un limite a leer por linea, abierto a sugerencias
+    while (getline(&linea, &len, file) != -1)  {
+
+        string_trim_right(&linea); //remueve los espacios en blanco al final de la linea, incuyendo el /n que indica el fin de una instruccion
+
+        char* instruccion = string_duplicate(linea); //la instruccion leida se guarda en instruccion 
+
+        list_add(proceso->instrucciones, instruccion); //se añade la instruccion en la lista de instrucciones del proceso 
+    }
+    //libero memoria 
+    free(linea);
+    fclose(file);
+
+     // Guardar el pid en la key del diccionario de procesos, y el proceso como valor
+    char* key = string_itoa(pid); // commons
+
+    dictionary_put(procesos, key, proceso);
+
+    // Loggear la creacion del proceso y la cantidad de instrucciones leidas
+    log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
+
+    return proceso;
+}
+
+
+
+//OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
+ char* obtener_instruccion(uint32_t pid, uint32_t pc) {
+
+    char* key = string_itoa(pid);
+
+    t_proceso* proceso = dictionary_get(procesos, key);
+
+    free(key);
+
+    if (proceso == NULL) {
+        log_error(logger, "PID %d no encontrado", pid);
+        return NULL;
+    }
+
+    if (pc >= list_size(proceso->instrucciones)) {
+        log_warning(logger, "PC fuera de rango (PID %d, PC %d)", pid, pc);
+        return NULL;
+    }
+
+    char* instruccion = list_get(proceso->instrucciones, pc);
+
+    log_info(logger, "PID %d - PC %d → %s", pid, pc, instruccion);
+
+    return instruccion;
+}
+
+
+
+
+// ESCRITURA DE DATOS EN MEMORIA
+int escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
+
+
+    //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
+
+    log_info(logger, "Pedido de escritura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
+
+     return 0; // OK
+}
+
+//LECTURA DE DATOS EN MEMORIA
+int leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
+
+    log_info(logger,
+        "Pedido de lectura - Direccion lógica: %u - Tamaño: %u bytes",
+        direccion_logica, tamanio);
+
+     //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
+
+    return 0; // OK
+}
+

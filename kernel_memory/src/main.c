@@ -1,5 +1,6 @@
 #include "km_inicializar.h"
 #include "km_conexiones.h"
+#include "km_base.h"
 
 int main(int argc, char *argv[]) {
     inicializar_kernel_memory();
