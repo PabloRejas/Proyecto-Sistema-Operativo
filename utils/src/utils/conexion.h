@@ -72,8 +72,8 @@ bool recibir_bytes(int socket, void *bytes, ssize_t cantidad_bytes);
 void enviar_buffer(int socket, const Buffer *buffer);
 
 // Crear un nuevo buffer y copiar en él los datos recibidos por el socket. Debe
-// liberarse la memoria con buffer_destroy.
-void recibir_y_crear_buffer(int socket, Buffer *buffer);
+// liberarse la memoria con destruir_buffer.
+void recibir_buffer(int socket, Buffer *buffer);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.

@@ -182,7 +182,7 @@ error:
     log_perror(__FUNCTION__, "send");
 }
 
-void recibir_y_crear_buffer(int socket, Buffer *buffer) {
+void recibir_buffer(int socket, Buffer *buffer) {
 
     // No sé el tamaño del stream, voy a pedirlo primero
     bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
@@ -190,7 +190,11 @@ void recibir_y_crear_buffer(int socket, Buffer *buffer) {
         goto error;
 
     // Ahora sí sé el tamaño y puedo crear el buffer
-    buffer_create(buffer, buffer->size);
+    buffer->stream = malloc(buffer->size);
+    if (!buffer->stream) {
+        log_perror(__FUNCTION__, "malloc");
+        abort();
+    }
 
     // Por fin puedo recibir el stream del buffer! :D
     ok = recibir_bytes(socket, buffer->stream, buffer->size);

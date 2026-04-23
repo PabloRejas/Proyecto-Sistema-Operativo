@@ -1,72 +1,79 @@
 #include "serializacion.h"
 
-void buffer_create(Buffer *buffer, uint32_t size) {
-    buffer->stream = malloc(size);
-    if (!buffer->stream) {
-        log_perror(__FUNCTION__, "malloc");
-        abort();
-    }
-
+void crear_buffer(Buffer *buffer) {
+    buffer->stream = NULL;
     buffer->offset = 0;
-    buffer->size = size;
+    buffer->size = 0;
 }
 
-void buffer_destroy(Buffer *buffer) {
+void destruir_buffer(Buffer *buffer) {
+    // free(NULL) no hace nada :D
     free(buffer->stream);
 }
 
 
-void buffer_add(Buffer *restrict buffer, const void *restrict data, uint32_t size) {
+void buffer_agregar(Buffer *restrict buffer, const void *restrict data, uint32_t size) {
+    buffer->size += size;
+    buffer->stream = realloc(buffer->stream, buffer->size);
+    if (!buffer->stream) {
+        log_perror(__FUNCTION__, "realloc");
+        abort();
+    }
+
     memcpy(buffer->stream + buffer->offset, data, size);
     buffer->offset += size;
 }
 
-void buffer_read(Buffer *restrict buffer, void *restrict data, uint32_t size) {
+void buffer_leer(Buffer *restrict buffer, void *restrict data, uint32_t size) {
     memcpy(data, buffer->stream + buffer->offset, size);
     buffer->offset += size;
 }
 
 
-void buffer_add_string(Buffer *buffer, uint32_t length, const char *string) {
-    buffer_add(buffer, &length, sizeof(length));
-    buffer_add(buffer, string,  length);
+void buffer_agregar_string(Buffer *buffer, const char *string) {
+    /* Los primeros 32 bits representan el tamaño del string y sirven para que el
+     * receptor sepa cuántos bytes tiene que copiar al deserializar.
+     */
+    uint32_t length = strlen(string);
+    buffer_agregar(buffer, &length, sizeof(length));
+    buffer_agregar(buffer, string, length);
 }
 
-char *buffer_read_string(Buffer *restrict buffer, uint32_t *restrict length) {
-    buffer_read(buffer, length, sizeof(*length));
+char *buffer_leer_string(Buffer *restrict buffer) {
+    uint32_t length;
+    buffer_leer(buffer, &length, sizeof(length));
 
     // +1 para reservar el '\0'
-    char *string = malloc(*length+1);
+    char *string = malloc(length+1);
     if (!string) {
         log_perror(__FUNCTION__, "malloc");
         abort();
     }
-    buffer_read(buffer, string, *length);
+    buffer_leer(buffer, string, length);
 
     // No confío en el emisor y le agrego el '\0' yo mismo :P
-    string[*length] = '\0';
+    string[length] = '\0';
 
     return string;
 }
 
-
-void buffer_add_uint32(Buffer *buffer, uint32_t data) {
-    buffer_add(buffer, &data, sizeof(data));
+void buffer_agregar_uint32(Buffer *buffer, uint32_t data) {
+    buffer_agregar(buffer, &data, sizeof(data));
 }
 
-uint32_t buffer_read_uint32(Buffer *buffer) {
+uint32_t buffer_leer_uint32(Buffer *buffer) {
     uint32_t data;
-    buffer_read(buffer, &data, sizeof(data));
+    buffer_leer(buffer, &data, sizeof(data));
     return data;
 }
 
 
-void buffer_add_uint8(Buffer *buffer, uint8_t data) {
-    buffer_add(buffer, &data, sizeof(data));
+void buffer_agregar_uint8(Buffer *buffer, uint8_t data) {
+    buffer_agregar(buffer, &data, sizeof(data));
 }
 
-uint8_t buffer_read_uint8(Buffer *buffer) {
+uint8_t buffer_leer_uint8(Buffer *buffer) {
     uint8_t data;
-    buffer_read(buffer, &data, sizeof(data));
+    buffer_leer(buffer, &data, sizeof(data));
     return data;
 }
