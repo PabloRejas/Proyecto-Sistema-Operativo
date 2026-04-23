@@ -3,7 +3,7 @@
 t_dictionary* procesos;
 t_list* memory_sticks;
 t_list* t_hueco_de_memorias;
-u_int32_t memoria_total;
+uint32_t memoria_total;
 
 
 //   CREA UN PROCESO 

@@ -15,8 +15,10 @@ void ms_conectar_kernel_memory(t_memory_stick_config* memory_stick) {
 
     op_code handshake_recibido = recibir_handshake(memory_stick->socket_servidor);
 
-    if(handshake_recibido == HANDSHAKE_KS){
-        log_info(logger, "Kernel Scheduler Conectado");
+    if(handshake_recibido == HANDSHAKE_OK){ //Lucas(23/4): No es KS, deberia ser KM al recibir el OK, ahi lo cambie
+        log_info(logger, "Kernel Memory Conectado");
+    } else {
+        log_error(logger, "Handshake fallo")
     }
 }
 
