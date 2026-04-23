@@ -49,9 +49,9 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
     // MARCOS: Esto no va al revés? //Lucas(23/4): ahi lo cambie de lugar pd: cuidado con las ñ xd
     memory_stick->memoria = malloc(memory_stick->tamaño_stick);
     if(memory_stick->memoria == NULL){
-        log_error(logger,"No se pudo reservar memoria")
+        log_error(logger,"No se pudo reservar memoria");
         free(memory_stick);
-        return NULL
+        return NULL;
     }
 
     config_destroy(config); // libera la memoria del config pq ya no se necesita

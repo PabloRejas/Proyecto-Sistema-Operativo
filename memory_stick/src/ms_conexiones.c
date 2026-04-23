@@ -18,7 +18,7 @@ void ms_conectar_kernel_memory(t_memory_stick_config* memory_stick) {
     if(handshake_recibido == HANDSHAKE_OK){ //Lucas(23/4): No es KS, deberia ser KM al recibir el OK, ahi lo cambie
         log_info(logger, "Kernel Memory Conectado");
     } else {
-        log_error(logger, "Handshake fallo")
+        log_error(logger, "Handshake fallo");
     }
 }
 

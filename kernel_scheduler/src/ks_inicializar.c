@@ -12,5 +12,5 @@ void inicializar_kernel_scheduler(void) {
     iniciar_logger("kernel_scheduler.log", "KSched", config);
     log_info(logger, "Iniciando...");
     inicializar_colas();
-    log_info(logger, "iniciando..")
+    log_info(logger, "iniciando..");
 }
