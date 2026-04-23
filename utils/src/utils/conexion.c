@@ -168,22 +168,32 @@ bool recibir_bytes(int socket, void *buf, ssize_t size) {
 }
 
 void enviar_buffer(int socket, const Buffer *buffer) {
-    bool ok = enviar_bytes(socket,
-                           buffer->bytes,
-                           buffer->size + sizeof(buffer->size));
+
+    bool ok = enviar_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
-        log_perror(__FUNCTION__, "recv");
+        goto error;
+
+    ok = enviar_bytes(socket, buffer->stream, buffer->size);
+    if (!ok)
+        goto error;
+
+    return;
+error:
+    log_perror(__FUNCTION__, "send");
 }
 
 void recibir_y_crear_buffer(int socket, Buffer *buffer) {
 
+    // No sé el tamaño del stream, voy a pedirlo primero
     bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
         goto error;
 
+    // Ahora sí sé el tamaño y puedo crear el buffer
     buffer_create(buffer, buffer->size);
 
-    ok = recibir_bytes(socket, buffer->bytes + buffer->offset, buffer->size);
+    // Por fin puedo recibir el stream del buffer! :D
+    ok = recibir_bytes(socket, buffer->stream, buffer->size);
     if (!ok)
         goto error;
 

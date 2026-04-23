@@ -1,34 +1,28 @@
 #include "serializacion.h"
 
 void buffer_create(Buffer *buffer, uint32_t size) {
-    buffer->bytes = malloc(size + sizeof(buffer->size));
-    if (!buffer->bytes) {
+    buffer->stream = malloc(size);
+    if (!buffer->stream) {
         log_perror(__FUNCTION__, "malloc");
         abort();
     }
 
-    assert(sizeof(uint32_t) == sizeof(buffer->size));
-    assert(sizeof(uint32_t) == INICIO_BUFFER);
-
-    // Al principio del buffer se guarda el tamaño del resto del buffer
-    *((uint32_t*)buffer->bytes) = size;
-
-    buffer->offset = INICIO_BUFFER;
+    buffer->offset = 0;
     buffer->size = size;
 }
 
 void buffer_destroy(Buffer *buffer) {
-    free(buffer->bytes);
+    free(buffer->stream);
 }
 
 
-void buffer_add(Buffer *restrict buffer, const void *restrict bytes, uint32_t size) {
-    memcpy(buffer->bytes + buffer->offset, bytes, size);
+void buffer_add(Buffer *restrict buffer, const void *restrict data, uint32_t size) {
+    memcpy(buffer->stream + buffer->offset, data, size);
     buffer->offset += size;
 }
 
-void buffer_read(Buffer *restrict buffer, void *restrict bytes, uint32_t size) {
-    memcpy(bytes, buffer->bytes + buffer->offset, size);
+void buffer_read(Buffer *restrict buffer, void *restrict data, uint32_t size) {
+    memcpy(data, buffer->stream + buffer->offset, size);
     buffer->offset += size;
 }
 
