@@ -4,6 +4,7 @@
 // Librería estándar
 #include <assert.h>
 #include <errno.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -16,6 +17,13 @@
 #include <commons/log.h>
 #include <commons/string.h>
 
+/* Con cualquier array cuyo tamaño sea conocido por el compilador se puede usar
+ * esta macro (es decir, los arrays que usan solamente corchetes).
+ *
+ * No sirve para strings de char* (pero sí para char[]) ni cosas reservadas con
+ * malloc().
+ */
+#define TAMANIO_ARRAY_ESTATICO(array) ( sizeof(array) / sizeof(*(array)) )
 
 //Estructura de registros de un Proceso
 typedef struct {
