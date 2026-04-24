@@ -42,7 +42,14 @@ typedef enum{
 
     PEDIDO_COMPACTACION,
     FIN_COMPACTACION,
-    ESPACIO_LIBRE
+    ESPACIO_LIBRE,
+
+    OP_RECIBIR_MEMORIA_MEMORY_STICK,
+    OP_ESCRIBIR_MEMORY_STICK,
+    OP_LEER_MEMORY_STICK
+
+
+
     //Lucas: revisar si falta alguna o sacamos alguna
 } op_code;
 

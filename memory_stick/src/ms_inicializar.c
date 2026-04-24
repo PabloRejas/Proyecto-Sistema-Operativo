@@ -1,10 +1,15 @@
 #include "ms_inicializar.h"
 
+
+//variables globales (definicion real)
+t_config *config;
+
 /* puse muchos prinf para manejar errores pero pienso que quizas es mas adecuado manejarlos
 con logs*/
 
 t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_arg){
     t_config* config = config_create(config_path);
+    
     if(config==NULL){
         printf("Error al leer el archivo de configuración desde %s\n", config_path);
         return NULL; /* si no puede leer el archivo de configuracion devuelve la estructura
@@ -39,15 +44,15 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
     }
     memory_stick->puerto_escucha = strdup(puerto_escucha);
 
-    memory_stick->tamaño_stick = atoi(tamano_arg);
-    if(memory_stick->tamaño_stick <= 0){
+    memory_stick->tamanio_stick = atoi(tamano_arg);
+    if(memory_stick->tamanio_stick <= 0){
         printf("El tamaño del stick es inválido.\n");
         free(memory_stick); // libera la memoria reservada pq el stick no sirve
         return NULL;
     }
 
     // MARCOS: Esto no va al revés? //Lucas(23/4): ahi lo cambie de lugar pd: cuidado con las ñ xd
-    memory_stick->memoria = malloc(memory_stick->tamaño_stick);
+    memory_stick->memoria = malloc(memory_stick->tamanio_stick);
     if(memory_stick->memoria == NULL){
         log_error(logger,"No se pudo reservar memoria");
         free(memory_stick);

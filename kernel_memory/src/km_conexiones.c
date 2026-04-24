@@ -16,6 +16,7 @@ void atender_cliente(int socket_descriptor) {
         case HANDSHAKE_SWAP:
             log_info(logger, "SWAP Conectado");
             break;
+
         default:
             log_warning(logger, "Handshake desconocido: %d", handshake_recibido);
             liberar_conexion(socket_descriptor);
@@ -26,10 +27,43 @@ void atender_cliente(int socket_descriptor) {
 
     while (1) {
         op_code operacion_recibida = recibir_codigo(socket_descriptor);
+
         if (operacion_recibida == CLIENTE_DESCONECTADO) break;
         log_info(logger, "Operación recibida: %d", operacion_recibida);
+
+    //Segun la operacion recibida, se llama a la funcion correspondiente
+        switch (operacion_recibida) {
+            
+                case OP_RECIBIR_MEMORIA_MEMORY_STICK:
+                
+
+                //recibo la memoria del Memory Stick que se conectò
+                uint32_t tamanio = recibir_tamanio_ms(socket_descriptor);
+
+                //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
+                registrar_memory_stick(socket_descriptor, tamanio);
+                  
+                break;
+             
+                
+            //esto bueno, sera algo asi KS-MS-IO
+
+                case OP_ESCRIBIR_MEMORY_STICK:
+            // escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
+                break;
+
+                case OP_LEER_MEMORY_STICK:
+            // leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
+                break;
+
+                default:
+                    log_warning(logger, "Operación desconocida: %d", operacion_recibida);
+                    break;
+                }  
+                
     }
 }
+
 
 void* thread_atender_cliente(void *arg) {
     int socket_cliente = *(int*) arg;

@@ -86,7 +86,63 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     return instruccion;
 }
 
+//registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y su base global calculada a partir de los demás memory sticks ya registrados
 
+void registrar_memory_stick(int socket, uint32_t tamanio) {
+
+    t_memory_stick* stick = malloc(sizeof(t_memory_stick));
+
+    stick->socket = socket;
+    stick->tamanio = tamanio;
+    stick->base_global = calcular_base_global(tamanio);
+
+    list_add(memory_sticks, stick);
+
+    log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
+}
+
+//calculo la direccion base del memory stick respecto a la suma de los demas memory sticks ya registrados (podria haber una mejor forma pero K.I.S.S) 
+
+uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
+    uint32_t base = 0;
+
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        base += stick->tamanio;
+    }
+
+    return base;
+}
+
+// busco el memory stick correspondiente a una direccion logica global, comparando la direccion con el rango de cada memory stick (base_global - base_global + tamanio) y retorno el memory stick que corresponda, o NULL si no se encuentra ninguno
+//esta webada la necesitare despues 
+t_memory_stick* buscar_stick(uint32_t direccion_global) {
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+
+        if (direccion_global >= stick->base_global &&
+            direccion_global < stick->base_global + stick->tamanio) {
+            return stick;
+        }
+    }
+    return NULL;
+}
+
+
+
+//recibo el tamaño del Memory Stick que se conectò
+
+uint32_t recibir_tamanio_ms(int socket) {
+
+    Buffer buffer;
+    recibir_buffer(socket, &buffer);
+
+    uint32_t tamanio = buffer_leer_uint32(&buffer);
+
+    destruir_buffer(&buffer);
+   
+    return tamanio;
+}
 
 
 // ESCRITURA DE DATOS EN MEMORIA

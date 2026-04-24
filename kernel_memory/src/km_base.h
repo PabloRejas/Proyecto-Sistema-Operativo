@@ -24,7 +24,7 @@ typedef struct {
 
 
 typedef struct {
-    uint32_t id; //el ID del Memory Stick
+    int socket; //el ID del Memory Stick
     uint32_t tamanio; //el tamaño del Memory Stick
     void* memoria;  //puntero a la memoria asignada
     uint32_t base_global; // el inicio del espacio global
@@ -81,6 +81,26 @@ t_proceso* crear_proceso(uint32_t pid, char* path);
 
 //OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
 char* obtener_instruccion(uint32_t pid, uint32_t pc);
+
+
+//REGISTRO DE UN MEMORY STICK dado su fd y tamaño CONECTADO AL KERNEL MEMORY
+void registrar_memory_stick(int socket_MS, uint32_t tamanio);
+
+
+//bueno, el nombre lo dice xd calcula la base global del nuevo Memory Stick a registrar, sumando el tamaño de los Memory Stick ya registrados
+uint32_t calcular_base_global(uint32_t nuevo_size);
+
+
+//BUSCAR EL MEMORY STICK CORRESPONDIENTE A UNA DIRECCION LOGICA GLOBAL 
+t_memory_stick* buscar_stick(uint32_t direccion_global);
+
+
+//recibo el tamaño del Memory Stick que se conectò
+uint32_t recibir_tamanio_ms(int socket);
+
+
+
+
 
 
 // ESCRITURA DE DATOS EN MEMORIA
