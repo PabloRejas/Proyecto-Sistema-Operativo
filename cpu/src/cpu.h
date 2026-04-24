@@ -18,4 +18,7 @@ extern CPU cpu;
 
 void inicializar_cpu(int argc, char **argv);
 
+// testeando :(
+void cpu_decode_execute(char *instruccion_completa);
+
 #endif
