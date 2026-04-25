@@ -68,19 +68,26 @@ op_code recibir_codigo(int socket_descriptor);
 void liberar_conexion(int socket_descriptor);
 
 
-// Wrapper para send. Retorna true si no hubo errores.
+
+/* FUNCIONES PARA ENVIAR Y RECIBIR. ORDENADAS DE MÁS "LOW LEVEL" A "HIGH LEVEL" */
+
+
+/* Wrapper para send que se asegura de enviar toda la información en una sola
+ * llamada. Retorna false si hubo error. */
 bool enviar_bytes(int socket, const void *bytes, ssize_t cantidad_bytes);
 
-// Wrapper para recv. Retorna true si no hubo errores.
+/* Wrapper para recv que se asegura de recibir toda la información en una sola
+ * llamada. Retorna false si hubo error. */
 bool recibir_bytes(int socket, void *bytes, ssize_t cantidad_bytes);
 
 
-// Enviar por el socket todo el contenido que fue serializado en el buffer
-void enviar_buffer(int socket, const Buffer *buffer);
+// Enviar por el socket todo el contenido que fue serializado en el buffer.
+// Retorna false si hubo error.
+bool enviar_buffer(int socket, const Buffer *buffer);
 
 // Crear un nuevo buffer y copiar en él los datos recibidos por el socket. Debe
-// liberarse la memoria con destruir_buffer.
-void recibir_buffer(int socket, Buffer *buffer);
+// liberarse la memoria con destruir_buffer. Retorna false si hubo error.
+bool recibir_buffer(int socket, Buffer *buffer);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.

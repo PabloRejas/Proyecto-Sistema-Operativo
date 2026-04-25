@@ -100,7 +100,7 @@ int crear_conexion(const char *ip, const char *puerto) {
 
 void enviar_codigo(int socket_descriptor, op_code codigo_operacion) {
     int codigo_como_entero = (int)codigo_operacion;
-    send(socket_descriptor, &codigo_como_entero, sizeof(int), 0);
+    enviar_bytes(socket_descriptor, &codigo_como_entero, sizeof(int));
 }
 
 op_code recibir_codigo(int socket_descriptor) {
@@ -167,7 +167,7 @@ bool recibir_bytes(int socket, void *buf, ssize_t size) {
     }
 }
 
-void enviar_buffer(int socket, const Buffer *buffer) {
+bool enviar_buffer(int socket, const Buffer *buffer) {
 
     bool ok = enviar_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
@@ -177,12 +177,13 @@ void enviar_buffer(int socket, const Buffer *buffer) {
     if (!ok)
         goto error;
 
-    return;
+    return true;
 error:
-    log_perror(__FUNCTION__, "send");
+    log_error(logger, __FUNCTION__);
+    return false;
 }
 
-void recibir_buffer(int socket, Buffer *buffer) {
+bool recibir_buffer(int socket, Buffer *buffer) {
 
     // No sé el tamaño del stream, voy a pedirlo primero
     bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
@@ -201,9 +202,11 @@ void recibir_buffer(int socket, Buffer *buffer) {
     if (!ok)
         goto error;
 
-    return;
+    buffer->offset = 0;
+    return true;
 error:
-    log_perror(__FUNCTION__, "recv");
+    log_error(logger, __FUNCTION__);
+    return false;
 }
 
 
@@ -212,9 +215,12 @@ int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *res
     char ip_key[256] = "IP_";
     char puerto_key[256] = "PUERTO_";
 
+    // Asumo que nunca se va a dar un Buffer Overflow acá (pero por las dudas pongo el assert)
+    assert(strlen(nombre_modulo) <= sizeof(puerto_key)-strlen(puerto_key)-1);
+
     // Concatenar el nombre del módulo al final
     strncat(ip_key, nombre_modulo, sizeof(ip_key)-1);
-    strncat(puerto_key, nombre_modulo, sizeof(ip_key)-1);
+    strncat(puerto_key, nombre_modulo, sizeof(puerto_key)-1);
 
     const char *ip = config_get_string_value(config, ip_key);
     const char *puerto = config_get_string_value(config, puerto_key);
@@ -225,7 +231,7 @@ int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *res
 
     op_code respuesta = recibir_handshake(socket);
     if (respuesta != HANDSHAKE_OK) {
-        log_error(logger, "El handshake falló. opcode de respuesta numérica: %i", respuesta);
+        log_error(logger, "Handshake: %s respondió con nro. de opcode %i", nombre_modulo, respuesta);
         exit(EXIT_FAILURE);
     }
 
