@@ -1,4 +1,4 @@
-#include "conexion.h"
+ #include "conexion.h"
 
 /*
  * Manejo de errores genérico para las conexiones

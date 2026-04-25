@@ -5,7 +5,11 @@ void atender_cliente(int socket_descriptor) {
 
     switch (handshake_recibido) {
         case HANDSHAKE_CPU:
-            log_info(logger, "CPU Conectada");
+            int id_cpu;
+            
+            recv(socket_descriptor, &id_cpu, sizeof(int), MSG_WAITALL);
+
+            log_info(logger, "CPU ID: %d Conectada", id_cpu);
             break;
         case HANDSHAKE_KS:
             log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_descriptor);
