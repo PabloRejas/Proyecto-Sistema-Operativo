@@ -8,7 +8,7 @@ t_config *config;
 con logs*/
 
 t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_arg){
-    t_config* config = config_create(config_path);
+    config = config_create(config_path);
     
     if(config==NULL){
         printf("Error al leer el archivo de configuración desde %s\n", config_path);
@@ -58,8 +58,6 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamano_
         free(memory_stick);
         return NULL;
     }
-
-    config_destroy(config); // libera la memoria del config pq ya no se necesita
 
     return memory_stick;
 }

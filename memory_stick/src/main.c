@@ -42,5 +42,5 @@ int main(int argc, char* argv[]) {
 
 
    
-
+    config_destroy(config); // libera la memoria del config pq ya no se necesita
 }
