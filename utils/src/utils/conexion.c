@@ -210,6 +210,38 @@ error:
 }
 
 
+bool enviar_paquete(int socket, const Paquete *paquete) {
+
+    bool ok = enviar_bytes(socket, &paquete->opcode, sizeof(paquete->opcode));
+    if (!ok)
+        goto error;
+
+    ok = enviar_buffer(socket, &paquete->payload);
+    if (!ok)
+        goto error;
+
+    return true;
+error:
+    log_error(logger, __FUNCTION__);
+    return false;
+}
+
+bool recibir_paquete(int socket, Paquete *paquete) {
+    bool ok = recibir_bytes(socket, &paquete->opcode, sizeof(paquete->opcode));
+    if (!ok)
+        goto error;
+
+    ok = recibir_buffer(socket, &paquete->payload);
+    if (!ok)
+        goto error;
+
+    return true;
+error:
+    log_error(logger, __FUNCTION__);
+    return false;
+}
+
+
 int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
 
     char ip_key[256] = "IP_";
