@@ -18,6 +18,8 @@ extern CPU cpu;
 
 void inicializar_cpu(int argc, char **argv);
 
+void enviar_id_cpu(int socket);
+
 // testeando :(
 void cpu_decode_execute(char *instruccion_completa);
 

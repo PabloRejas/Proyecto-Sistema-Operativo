@@ -25,11 +25,9 @@ void inicializar_cpu(int argc, char **argv) {
     iniciar_logger(log_file, log_name, cpu.config);
 }
 
-//enviar el ID de la cpu 
-void enviar_id_cpu(int socket, int id_cpu) {
-    send(socket, &id_cpu, sizeof(int), 0);
+void enviar_id_cpu(int socket) {
+    enviar_bytes(socket, &cpu.identificador, sizeof(cpu.identificador));
 }
-
 
 
 // WIP
