@@ -2,6 +2,7 @@
 #define CPU_LOG_H_
 
 #include <utils/base.h>
+#include <utils/compartidos/registros.h>
 #include <utils/conexion.h>
 
 typedef struct {

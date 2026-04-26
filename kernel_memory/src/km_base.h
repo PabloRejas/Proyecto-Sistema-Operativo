@@ -1,9 +1,10 @@
 #ifndef __KM_BASE_H__
 #define __KM_BASE_H__
 
-#include "../../utils/src/utils/conexion.h"
+#include <utils/conexion.h>
 #include <pthread.h>
-#include "../../utils/src/utils/base.h"
+#include <utils/base.h>
+#include <utils/compartidos/registros.h>
 
 
 //variables globales
