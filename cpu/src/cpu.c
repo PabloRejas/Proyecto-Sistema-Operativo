@@ -49,7 +49,9 @@ void solicitar_contexto(uint32_t pid) {
     // ...y esperar la respuesta
     esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_scheduler);
 
-    // TODO: deserializar el contexto de ejecución
+    // Deserializar el contexto de ejecución
+    buffer_leer_registros(&paquete.payload, &cpu.registros);
+
     liberar_paquete(&paquete);
 }
 
