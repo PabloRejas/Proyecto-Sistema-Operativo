@@ -36,7 +36,12 @@ void buffer_agregar_string(Buffer *buffer, const char *string) {
     /* Los primeros 32 bits representan el tamaño del string y sirven para que el
      * receptor sepa cuántos bytes tiene que copiar al deserializar.
      */
-    uint32_t length = strlen(string);
+    uint32_t length;
+    if (string == NULL)
+        length = 0;
+    else
+        length = strlen(string);
+
     buffer_agregar(buffer, &length, sizeof(length));
     buffer_agregar(buffer, string, length);
 }
