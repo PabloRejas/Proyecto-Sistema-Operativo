@@ -29,6 +29,45 @@ void enviar_id_cpu(int socket) {
     enviar_bytes(socket, &cpu.identificador, sizeof(cpu.identificador));
 }
 
+uint32_t recibir_pid() {
+    Paquete paquete;
+    esperar_paquete(&paquete, ENVIAR_PID, cpu.socket_kernel_scheduler);
+    uint32_t pid = buffer_leer_uint32(&paquete.payload);
+    liberar_paquete(&paquete);
+    return pid;
+}
+
+void solicitar_contexto(uint32_t pid) {
+    Paquete paquete;
+
+    // Solicitar el contexto asociado al PID...
+    crear_paquete(&paquete, SOLICITAR_CONTEXTO);
+    buffer_agregar_uint32(&paquete.payload, pid);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+
+    // ...y esperar la respuesta
+    esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_scheduler);
+
+    // TODO: deserializar el contexto de ejecución
+    liberar_paquete(&paquete);
+}
+
+char *cpu_fetch(uint32_t pid) {
+    Paquete paquete;
+
+    crear_paquete(&paquete, SOLICITAR_INSTRUCCION);
+    buffer_agregar_uint32(&paquete.payload, pid);
+    buffer_agregar_uint32(&paquete.payload, cpu.registros.pc);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+
+    esperar_paquete(&paquete, ENVIAR_INSTRUCCION, cpu.socket_kernel_scheduler);
+    char *instruccion = buffer_leer_string(&paquete.payload);
+    liberar_paquete(&paquete);
+
+    return instruccion;
+}
 
 // WIP
 void cpu_decode_execute(char *instruccion_completa) {
