@@ -14,7 +14,6 @@ extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada pr
 extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
-
 //estructuras del Kernel Memory 
 
 typedef struct {
@@ -99,9 +98,11 @@ t_memory_stick* buscar_stick(uint32_t direccion_global);
 //recibo el tamaño del Memory Stick que se conectò
 uint32_t recibir_tamanio_ms(int socket);
 
+//envio el contexto de ejecucion del proceso solicitado por la CPU
+void enviar_contexto(int socket, Paquete* paquete);
 
-
-
+//envio la instruccion que me fue solicitada por la CPU
+void enviar_instruccion(int socket, Paquete* paquete);
 
 
 // ESCRITURA DE DATOS EN MEMORIA

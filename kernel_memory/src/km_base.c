@@ -4,7 +4,7 @@ t_dictionary* procesos;
 t_list* memory_sticks;
 t_list* t_hueco_de_memorias;
 uint32_t memoria_total;
-
+Paquete paquete;
 
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
@@ -84,6 +84,70 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     log_info(logger, "PID %d - PC %d → %s", pid, pc, instruccion);
 
     return instruccion;
+}
+
+
+void enviar_contexto(int socket, Paquete* paquete) {
+
+    //leo el PID del buffer
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+
+    char* key = string_itoa(pid);
+    
+    //busco el proceso en el diccionario de procesos con el PID recibido
+
+    t_proceso* proceso = dictionary_get(procesos, key);
+    
+    if (proceso == NULL) {
+        log_error(logger, "PID %u no encontrado", pid);
+        free(key);
+        return;
+    }
+
+
+    t_contexto_Proceso* contexto = proceso->contexto_de_ejecucion;
+
+
+    //armo la respuesta con el contexto del proceso solicitado
+    Paquete respuesta;
+    
+    
+    respuesta.opcode = ENVIAR_CONTEXTO;
+
+    crear_buffer(&respuesta.payload);
+
+    //  agrego los registros al buffer 
+    buffer_agregar_registros(&respuesta.payload, &contexto->registros);
+
+    //envio el buffer
+    enviar_paquete(socket, &respuesta);
+    
+    //libero el buffer
+    destruir_buffer(&respuesta.payload);
+
+    free(key);
+}
+
+
+void enviar_instruccion(int socket, Paquete* paquete) {
+    
+    //leo y guardo el pid y el pc del paquete recibido
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+    uint32_t pc  = buffer_leer_uint32(&paquete->payload);
+
+    char* instruccion = obtener_instruccion(pid, pc);
+
+    // armo la respuesta
+    Paquete respuesta;
+    respuesta.opcode = ENVIAR_INSTRUCCION;
+
+    crear_buffer(&respuesta.payload);
+
+    buffer_agregar_string(&respuesta.payload, instruccion);
+
+    enviar_paquete(socket, &respuesta);
+
+    destruir_buffer(&respuesta.payload);
 }
 
 //registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y su base global calculada a partir de los demás memory sticks ya registrados
