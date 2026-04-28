@@ -53,11 +53,19 @@ typedef enum{
     //Lucas: revisar si falta alguna o sacamos alguna
 } op_code;
 
+
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
 typedef struct {
     op_code opcode;
     Buffer payload;
 } Paquete;
+
+// Inicializa con el op_code un paquete vacío
+void crear_paquete(Paquete *paquete, op_code codigo);
+
+// Libera toda la memoria dinámica del paquete, excepto los datos deserializados
+void liberar_paquete(Paquete *paquete);
+
 
 // Funciones de SERVIDOR
 int iniciar_servidor(const char *puerto);
@@ -102,7 +110,8 @@ bool enviar_paquete(int socket, const Paquete *paquete);
 // Recibe un paquete por el socket (con op_code y Buffer). Retorna false si hubo error.
 bool recibir_paquete(int socket, Paquete *paquete);
 
-
+// Espera a recibir un paquete con cierto op_code y descarta todos los demás.
+void esperar_paquete(Paquete *resultado, op_code op_code_esperado, int socket);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.

@@ -196,6 +196,8 @@ bool recibir_buffer(int socket, Buffer *buffer) {
         log_perror(__FUNCTION__, "malloc");
         abort();
     }
+    // TODO: y si uso un realloc? me podría ahorrar unos free() tal vez :o
+    // (pero hay que acordarse de inicializar buffer->stream en NULL)
 
     // Por fin puedo recibir el stream del buffer! :D
     ok = recibir_bytes(socket, buffer->stream, buffer->size);
@@ -209,6 +211,19 @@ error:
     return false;
 }
 
+
+// ---------------- Funciones de paquete
+//LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
+// Ahi es donde tenemos que aplicar lo de serializacion xd
+
+void crear_paquete(Paquete *paquete, op_code codigo) {
+    paquete->opcode = codigo;
+    crear_buffer(&paquete->payload);
+}
+
+void liberar_paquete(Paquete *paquete) {
+    destruir_buffer(&paquete->payload);
+}
 
 bool enviar_paquete(int socket, const Paquete *paquete) {
 
@@ -241,6 +256,19 @@ error:
     return false;
 }
 
+void esperar_paquete(Paquete *paquete, op_code op_code_esperado, int socket) {
+
+    while(1) {
+        recibir_paquete(socket, paquete);
+        if (paquete->opcode == op_code_esperado)
+            break;
+        // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o
+        destruir_buffer(&paquete->payload);
+
+        log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->opcode);
+    }
+}
+
 
 int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
 
@@ -269,8 +297,3 @@ int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *res
 
     return socket;
 }
-
-
-// ---------------- Funciones de paquete (pendiente)
-//LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
-// Ahi es donde tenemos que aplicar lo de serializacion xd
