@@ -40,6 +40,8 @@ uint32_t recibir_pid() {
 void solicitar_contexto(uint32_t pid) {
     Paquete paquete;
 
+    log_trace(logger, "Solicitando contexto...");
+
     // Solicitar el contexto asociado al PID...
     crear_paquete(&paquete, SOLICITAR_CONTEXTO);
     buffer_agregar_uint32(&paquete.payload, pid);
@@ -47,12 +49,14 @@ void solicitar_contexto(uint32_t pid) {
     liberar_paquete(&paquete);
 
     // ...y esperar la respuesta
-    esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_scheduler);
+    esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_memory);
 
     // Deserializar el contexto de ejecución
     buffer_leer_registros(&paquete.payload, &cpu.registros);
 
     liberar_paquete(&paquete);
+
+    log_trace(logger, "Contexto recibido");
 }
 
 char *cpu_fetch(uint32_t pid) {
@@ -64,7 +68,7 @@ char *cpu_fetch(uint32_t pid) {
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);
 
-    esperar_paquete(&paquete, ENVIAR_INSTRUCCION, cpu.socket_kernel_scheduler);
+    esperar_paquete(&paquete, ENVIAR_INSTRUCCION, cpu.socket_kernel_memory);
     char *instruccion = buffer_leer_string(&paquete.payload);
     liberar_paquete(&paquete);
 
