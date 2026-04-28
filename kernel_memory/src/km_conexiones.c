@@ -1,7 +1,9 @@
 #include "km_base.h"
 
 void atender_cliente(int socket_descriptor) {
+
     op_code handshake_recibido = recibir_handshake(socket_descriptor);
+    Paquete paquete;
 
     switch (handshake_recibido) {
         case HANDSHAKE_CPU:
@@ -48,8 +50,26 @@ void atender_cliente(int socket_descriptor) {
                 registrar_memory_stick(socket_descriptor, tamanio);
                   
                 break;
-             
                 
+
+                case SOLICITAR_CONTEXTO:
+
+                //Envio el contexto de ejecucion del proceso solicitado por la CPU
+                enviar_contexto(socket_descriptor, &paquete);
+
+             
+                break;
+
+                case SOLICITAR_INSTRUCCION:
+               
+                //recibo el pid y el pc de la instruccion solicitada
+                enviar_instruccion(socket_descriptor, &paquete);
+               
+                //uint32_t pid, pc;
+               //char* instruccion_Solicitada = obtener_instruccion(uint32_t pid, pc);
+                
+                break;
+            
             //esto bueno, sera algo asi KS-MS-IO
 
                 case OP_ESCRIBIR_MEMORY_STICK:
