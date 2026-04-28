@@ -222,8 +222,8 @@ error:
 //LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
 // Ahi es donde tenemos que aplicar lo de serializacion xd
 
-void crear_paquete(Paquete *paquete, op_code codigo) {
-    paquete->opcode = codigo;
+void crear_paquete(Paquete *paquete, op_code operacion) {
+    paquete->operacion = operacion;
     crear_buffer(&paquete->payload);
 }
 
@@ -233,7 +233,7 @@ void liberar_paquete(Paquete *paquete) {
 
 bool enviar_paquete(int socket, const Paquete *paquete) {
 
-    bool ok = enviar_bytes(socket, &paquete->opcode, sizeof(paquete->opcode));
+    bool ok = enviar_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
     if (!ok)
         goto error;
 
@@ -248,7 +248,7 @@ error:
 }
 
 bool recibir_paquete(int socket, Paquete *paquete) {
-    bool ok = recibir_bytes(socket, &paquete->opcode, sizeof(paquete->opcode));
+    bool ok = recibir_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
     if (!ok)
         goto error;
 
@@ -262,16 +262,16 @@ error:
     return false;
 }
 
-void esperar_paquete(Paquete *paquete, op_code op_code_esperado, int socket) {
+void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
 
     while(1) {
         recibir_paquete(socket, paquete);
-        if (paquete->opcode == op_code_esperado)
+        if (paquete->operacion == operacion_esperada)
             break;
         // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o
         destruir_buffer(&paquete->payload);
 
-        log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->opcode);
+        log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->operacion);
     }
 }
 

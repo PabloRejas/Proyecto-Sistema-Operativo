@@ -112,7 +112,7 @@ void enviar_contexto(int socket, Paquete* paquete) {
     Paquete respuesta;
     
     
-    respuesta.opcode = ENVIAR_CONTEXTO;
+    respuesta.operacion = ENVIAR_CONTEXTO;
 
     crear_buffer(&respuesta.payload);
 
@@ -139,7 +139,7 @@ void enviar_instruccion(int socket, Paquete* paquete) {
 
     // armo la respuesta
     Paquete respuesta;
-    respuesta.opcode = ENVIAR_INSTRUCCION;
+    respuesta.operacion = ENVIAR_INSTRUCCION;
 
     crear_buffer(&respuesta.payload);
 
