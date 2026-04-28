@@ -3,19 +3,15 @@
 
 void enviar_tamanio_memory_stick(int socket, uint32_t tamanio) {
 
-    Buffer buffer;
-    crear_buffer(&buffer);
+    Paquete paquete;
+    // envio el op code de que quiero enviar el tamaño del Memory Stick
+    crear_paquete(&paquete, OP_RECIBIR_MEMORIA_MEMORY_STICK);
 
     // serializa solo el tamaño
-    buffer_agregar_uint32(&buffer, tamanio);
-
-    // envio el op code de que quiero enviar el tamaño del Memory Stick
-
-    op_code codigo = OP_RECIBIR_MEMORIA_MEMORY_STICK;
-    send(socket, &codigo, sizeof(op_code), 0);
+    buffer_agregar_uint32(&paquete.payload, tamanio);
 
     // luego el buffer (ya incluye el tamaño internamente)
-    enviar_buffer(socket, &buffer);
+    enviar_paquete(socket, &paquete);
 
-    destruir_buffer(&buffer);
+    liberar_paquete(&paquete);
 }

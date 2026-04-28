@@ -121,4 +121,6 @@ void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket)
  */
 int conectar_modulo(op_code tipo_handshake, t_config *config, char *nombre_modulo);
 
+int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, char *nombre_modulo);
+
 #endif

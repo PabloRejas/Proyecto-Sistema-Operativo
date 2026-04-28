@@ -99,16 +99,14 @@ int crear_conexion(const char *ip, const char *puerto) {
 // necesario para enviar/recibir op_codes entre modulos
 
 void enviar_codigo(int socket_descriptor, op_code codigo_operacion) {
-    int codigo_como_entero = (int)codigo_operacion;
-    enviar_bytes(socket_descriptor, &codigo_como_entero, sizeof(int));
+    Paquete paq = { .operacion = codigo_operacion };
+    enviar_paquete(socket_descriptor, &paq);
 }
 
 op_code recibir_codigo(int socket_descriptor) {
-    int codigo_operacion;
-    if (recv(socket_descriptor, &codigo_operacion,
-        sizeof(int), MSG_WAITALL) <= 0)
-        return -1;
-    return (op_code)codigo_operacion;
+    Paquete paq;
+    recibir_paquete(socket_descriptor, &paq);
+    return paq.operacion;
 }
 
 void enviar_handshake(int socket_descriptor, op_code quien_soy) {
@@ -196,6 +194,12 @@ bool recibir_buffer(int socket, Buffer *buffer) {
     if (!ok)
         goto error;
 
+    buffer->offset = 0;
+    if (buffer->size == 0) {
+        buffer->stream = NULL;
+        return true;
+    }
+
     // Ahora sí sé el tamaño y puedo crear el buffer
     buffer->stream = malloc(buffer->size);
     if (!buffer->stream) {
@@ -210,7 +214,6 @@ bool recibir_buffer(int socket, Buffer *buffer) {
     if (!ok)
         goto error;
 
-    buffer->offset = 0;
     return true;
 error:
     log_error(logger, __FUNCTION__);
@@ -276,8 +279,7 @@ void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
 }
 
 
-int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
-
+void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char **ip, const char **puerto) {
     char ip_key[256] = "IP_";
     char puerto_key[256] = "PUERTO_";
 
@@ -288,18 +290,34 @@ int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *res
     strncat(ip_key, nombre_modulo, sizeof(ip_key)-1);
     strncat(puerto_key, nombre_modulo, sizeof(puerto_key)-1);
 
-    const char *ip = config_get_string_value(config, ip_key);
-    const char *puerto = config_get_string_value(config, puerto_key);
+    *ip = config_get_string_value(config, ip_key);
+    *puerto = config_get_string_value(config, puerto_key);
+}
+
+int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+
+    // Se enviará un paquete con payload vacío
+    Paquete paquete;
+    crear_paquete(&paquete, tipo_handshake);
+
+    int socket = conectar_modulo_con_paquete(&paquete, config, nombre_modulo);
+
+    liberar_paquete(&paquete);
+    return socket;
+}
+int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+
+    const char *ip, *puerto;
+    obtener_ip_y_puerto(config, nombre_modulo, &ip, &puerto);
 
     int socket = crear_conexion(ip, puerto);
 
-    enviar_handshake(socket, tipo_handshake);
+    enviar_paquete(socket, paq_handshake);
 
-    op_code respuesta = recibir_handshake(socket);
-    if (respuesta != HANDSHAKE_OK) {
-        log_error(logger, "Handshake: %s respondió con nro. de opcode %i", nombre_modulo, respuesta);
-        exit(EXIT_FAILURE);
-    }
+    Paquete respuesta;
+    recibir_paquete(socket, &respuesta);
+    if (respuesta.operacion != HANDSHAKE_OK)
+        log_error(logger, "Handshake: %s respondió con nro. de op_code %i", nombre_modulo, respuesta.operacion);
 
     return socket;
 }

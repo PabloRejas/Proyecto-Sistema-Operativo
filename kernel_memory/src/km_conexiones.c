@@ -2,17 +2,15 @@
 
 void atender_cliente(int socket_descriptor) {
 
-    op_code handshake_recibido = recibir_handshake(socket_descriptor);
-    Paquete paquete;
+    Paquete handshake;
+    recibir_paquete(socket_descriptor, &handshake);
 
-    switch (handshake_recibido) {
-        case HANDSHAKE_CPU:
-            int id_cpu;
-            
-            recv(socket_descriptor, &id_cpu, sizeof(int), MSG_WAITALL);
-
+    switch (handshake.operacion) {
+        case HANDSHAKE_CPU: {
+            uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
             log_info(logger, "CPU ID: %d Conectada", id_cpu);
             break;
+                            }
         case HANDSHAKE_KS:
             log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_descriptor);
             break;
@@ -24,27 +22,33 @@ void atender_cliente(int socket_descriptor) {
             break;
 
         default:
-            log_warning(logger, "Handshake desconocido: %d", handshake_recibido);
+            log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
+            liberar_paquete(&handshake);
             liberar_conexion(socket_descriptor);
             return;
     }
+    liberar_paquete(&handshake);
 
     enviar_handshake(socket_descriptor, HANDSHAKE_OK);
 
     while (1) {
-        op_code operacion_recibida = recibir_codigo(socket_descriptor);
+        Paquete recibido;
+        recibir_paquete(socket_descriptor, &recibido);
 
-        if (operacion_recibida == CLIENTE_DESCONECTADO) break;
-        log_info(logger, "Operación recibida: %d", operacion_recibida);
+        if (recibido.operacion == CLIENTE_DESCONECTADO) break;
+        log_info(logger, "Operación recibida: %d", recibido.operacion);
 
     //Segun la operacion recibida, se llama a la funcion correspondiente
-        switch (operacion_recibida) {
+        switch (recibido.operacion) {
             
                 case OP_RECIBIR_MEMORIA_MEMORY_STICK:
                 
 
                 //recibo la memoria del Memory Stick que se conectò
-                uint32_t tamanio = recibir_tamanio_ms(socket_descriptor);
+                uint32_t tamanio = buffer_leer_uint32(&recibido.payload);
+
+                // MARCOS: cambié todo. Esta función ya no hace falta :_)
+                //uint32_t tamanio = recibir_tamanio_ms(socket_descriptor);
 
                 //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
                 registrar_memory_stick(socket_descriptor, tamanio);
@@ -55,7 +59,7 @@ void atender_cliente(int socket_descriptor) {
                 case SOLICITAR_CONTEXTO:
 
                 //Envio el contexto de ejecucion del proceso solicitado por la CPU
-                enviar_contexto(socket_descriptor, &paquete);
+                enviar_contexto(socket_descriptor, &recibido);
 
              
                 break;
@@ -63,7 +67,7 @@ void atender_cliente(int socket_descriptor) {
                 case SOLICITAR_INSTRUCCION:
                
                 //recibo el pid y el pc de la instruccion solicitada
-                enviar_instruccion(socket_descriptor, &paquete);
+                enviar_instruccion(socket_descriptor, &recibido);
                
                 //uint32_t pid, pc;
                //char* instruccion_Solicitada = obtener_instruccion(uint32_t pid, pc);
@@ -81,7 +85,7 @@ void atender_cliente(int socket_descriptor) {
                 break;
 
                 default:
-                    log_warning(logger, "Operación desconocida: %d", operacion_recibida);
+                    log_warning(logger, "Operación desconocida: %d", recibido.operacion);
                     break;
                 }  
                 

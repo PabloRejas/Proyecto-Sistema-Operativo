@@ -29,24 +29,24 @@ int conectar_kernel_memory(void) {
 
 // --------- ATENDER CLIENTE COMO SERVIDOR ------------------------------------------------
 void atender_cliente(int socket_descriptor) {
-    op_code handshake_recibido = recibir_handshake(socket_descriptor);
+    Paquete handshake;
+    recibir_paquete(socket_descriptor, &handshake);
 
-    switch (handshake_recibido) {
+    switch (handshake.operacion) {
         case HANDSHAKE_CPU:
-            int id_cpu;
-
-            recv(socket_descriptor, &id_cpu, sizeof(int), MSG_WAITALL);
-            
+            uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
             log_info(logger, "CPU ID: %d Conectada", id_cpu);
             break;
         case HANDSHAKE_IO:
             log_info(logger, "IO Conectada");
             break;
         default:
-            log_warning(logger, "Handshake desconocido: %d", handshake_recibido);
+            log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
+            liberar_paquete(&handshake);
             liberar_conexion(socket_descriptor);
             return;
     }
+    liberar_paquete(&handshake);
 
     enviar_handshake(socket_descriptor, HANDSHAKE_OK);
 

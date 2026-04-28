@@ -6,18 +6,19 @@ int main(int argc, char* argv[]) {
 
     inicializar_cpu(argc, argv);
 
-    cpu.socket_kernel_scheduler =
-        conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_SCHEDULER");
-    
-    enviar_identificador(cpu.socket_kernel_scheduler);
 
+    Paquete handshake = { .operacion = HANDSHAKE_CPU };
+    buffer_agregar_uint32(&handshake.payload, cpu.identificador);
+
+    cpu.socket_kernel_scheduler =
+        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
+    
     cpu.socket_kernel_memory =
-        conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_MEMORY");
-        
-    enviar_identificador(cpu.socket_kernel_memory);
+        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_MEMORY");
+
 
     // PROOF OF CONCEPT ciclo de la CPU
-    uint32_t pid = recibir_pid();
+    uint32_t pid = 1; //recibir_pid();
     solicitar_contexto(pid);
     char *instruccion = cpu_fetch(pid);
     cpu_decode_execute(instruccion);
