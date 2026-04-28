@@ -151,6 +151,12 @@ bool recibir_bytes(int socket, void *buf, ssize_t size) {
     ssize_t bytes_recibidos;
     ssize_t bytes_por_recibir = size;
 
+    if (size == 0) {
+        // parece que intentar recibir 0 bytes bloquea al proceso indefinidamente
+        log_warning(logger, "se intentó recibir 0 bytes por un socket :/");
+        return true;
+    }
+
     while (1) {
         // Casi siempre (pero NO siempre) se recibirán tantos bytes como pidamos.
         // Por eso hay que verificar

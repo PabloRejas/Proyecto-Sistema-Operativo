@@ -25,6 +25,8 @@ void buffer_agregar(Buffer *restrict buffer, const void *restrict data, uint32_t
 }
 
 void buffer_leer(Buffer *restrict buffer, void *restrict data, uint32_t size) {
+    if (buffer->offset + size > buffer->size)
+        log_error(logger, "%s: leyendo fuera de límites (se vienen SEGFAULTs o datos corruptos!)", __FUNCTION__);
     memcpy(data, buffer->stream + buffer->offset, size);
     buffer->offset += size;
 }
