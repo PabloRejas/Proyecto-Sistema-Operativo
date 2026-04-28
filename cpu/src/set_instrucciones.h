@@ -1,10 +1,12 @@
 #pragma once
 #include "cpu.h"
 
+typedef void (*FuncionInstruccion)(char**);
+
 typedef struct {
     const char *mnemonico;
-    void (*funcion)(char **);
-} Instruccion;
+    FuncionInstruccion funcion;
+} EntradaTablaInstrucciones;
 
-extern const Instruccion set_instrucciones[];
+extern const EntradaTablaInstrucciones tabla_instrucciones[];
 extern const unsigned cantidad_instrucciones;

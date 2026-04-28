@@ -9,12 +9,12 @@ int main(int argc, char* argv[]) {
     cpu.socket_kernel_scheduler =
         conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_SCHEDULER");
     
-    enviar_id_cpu(cpu.socket_kernel_scheduler);
+    enviar_identificador(cpu.socket_kernel_scheduler);
 
     cpu.socket_kernel_memory =
         conectar_modulo(HANDSHAKE_CPU, cpu.config, "KERNEL_MEMORY");
         
-    enviar_id_cpu(cpu.socket_kernel_memory);
+    enviar_identificador(cpu.socket_kernel_memory);
 
     // PROOF OF CONCEPT ciclo de la CPU
     uint32_t pid = recibir_pid();

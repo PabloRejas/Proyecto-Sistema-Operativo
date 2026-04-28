@@ -121,7 +121,7 @@ void instruccion_copy_mem(char **operandos) { }
 /* No usé diccionario porque esto es constante en todo el programa, pero tal
  * vez me arrepiento :)
  */
-const Instruccion set_instrucciones[] = {
+const EntradaTablaInstrucciones tabla_instrucciones[] = {
     // Instrucciones "normales"
     { "NOOP",     instruccion_noop },
     { "SET",      instruccion_set },
@@ -144,4 +144,4 @@ const Instruccion set_instrucciones[] = {
     { "INIT_PROC",    instruccion_noop },
     { "EXIT",         instruccion_noop },
 };
-const unsigned cantidad_instrucciones = TAMANIO_ARRAY_ESTATICO(set_instrucciones);
+const unsigned cantidad_instrucciones = TAMANIO_ARRAY_ESTATICO(tabla_instrucciones);

@@ -25,7 +25,7 @@ void inicializar_cpu(int argc, char **argv) {
     iniciar_logger(log_file, log_name, cpu.config);
 }
 
-void enviar_id_cpu(int socket) {
+void enviar_identificador(int socket) {
     enviar_bytes(socket, &cpu.identificador, sizeof(cpu.identificador));
 }
 
@@ -69,36 +69,47 @@ char *cpu_fetch(uint32_t pid) {
     return instruccion;
 }
 
-// WIP
+// Genera un string para loggear la instrucción que se va a ejecutar, y la loggea
+static void log_instruccion(char *const *tokens) {
+    char mensaje_log[512] = "## PID: <PID> - Ejecutando: ";
+    strncat(mensaje_log, tokens[0], sizeof(mensaje_log)-1);
+
+    for (tokens++; *tokens != NULL; tokens++) {
+        strncat(mensaje_log, " - ", sizeof(mensaje_log)-1);
+        strncat(mensaje_log, *tokens, sizeof(mensaje_log)-1);
+    }
+    log_info(logger, "%s", mensaje_log);
+}
+
+// Decode: buscar una instrucción dentro del set que coincida
+static FuncionInstruccion buscar_instruccion(const char *mnemonico) {
+
+    // Búsqueda secuencial
+    for(unsigned i = 0; i < cantidad_instrucciones; i++)
+        if (!strcmp(mnemonico, tabla_instrucciones[i].mnemonico))
+            return tabla_instrucciones[i].funcion;
+
+    return NULL;
+}
+
 void cpu_decode_execute(char *instruccion_completa) {
     // Separo el string en tokens
     char **tokens = string_split(instruccion_completa, " ");
+    // tokens[0]:             opcode
+    // tokens[1 en adelante]: operandos
 
-    const char *mnemonico = tokens[0];
-
-    // Decode (buscar una instrucción dentro del set que coincida)
-    // Una búsqueda secuencial de toda la vida xD
-    for(unsigned i = 0; i < cantidad_instrucciones; i++) {
-        if (!strcmp(mnemonico, set_instrucciones[i].mnemonico)) {
-            char **argumentos = tokens+1;
-
-            // Execute
-
-            // TODO: hacerlo bien xD
-            log_info(logger, "## PID: <PID> - Ejecutando: %s - %s %s",
-                    mnemonico,
-                    argumentos[0],
-                    argumentos[1]
-                    );
-
-            // set_instrucciones es una tabla que asocia el string de la
-            // instrucción con una función para ejecutarla.
-            (set_instrucciones[i].funcion)(argumentos);
-            break;
-        }
-
+    // Decode
+    FuncionInstruccion funcion = buscar_instruccion(tokens[0]);
+    if (funcion == NULL) {
+        log_warning(logger, "Instruccion no reconocida: %s", tokens[0]);
+        goto finalizar;
     }
-    string_array_destroy(tokens);
 
+    // Execute
+    log_instruccion(tokens);
+    funcion(tokens+1);
+
+finalizar:
+    string_array_destroy(tokens);
     cpu.registros.pc++;
 }
