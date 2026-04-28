@@ -18,17 +18,24 @@ int main(int argc, char* argv[]) {
 
 
     // PROOF OF CONCEPT ciclo de la CPU
+
+    // Dejo esta parte afuera del while porque todavía no está terminada
     uint32_t pid = 1; //recibir_pid();
     solicitar_contexto(pid);
-    char *instruccion = cpu_fetch(pid);
-    cpu_decode_execute(instruccion);
-    free(instruccion);
-    /*
-     * TODO: check interrupt
-     *      interrupcion = check_interrupt(socket_kernel_scheduler);
-     *      if (pcb.pid == interrupcion.pid) // Algo así?
-     *          atender();
-     */
+
+    while (1) {
+        char *instruccion = cpu_fetch(pid);
+        cpu_decode_execute(instruccion);
+        free(instruccion);
+        /*
+         * TODO: check interrupt
+         *      interrupcion = check_interrupt(socket_kernel_scheduler);
+         *      if (pcb.pid == interrupcion.pid) // Algo así?
+         *          atender();
+         */
+
+        usleep(2000*1000);
+    }
 
     log_destroy(logger);
     config_destroy(cpu.config);
