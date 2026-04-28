@@ -37,14 +37,14 @@ uint32_t recibir_pid() {
     return pid;
 }
 
-void solicitar_contexto(uint32_t pid) {
+void solicitar_contexto() {
     Paquete paquete;
 
     log_trace(logger, "Solicitando contexto...");
 
     // Solicitar el contexto asociado al PID...
     crear_paquete(&paquete, SOLICITAR_CONTEXTO);
-    buffer_agregar_uint32(&paquete.payload, pid);
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);
 
@@ -59,11 +59,14 @@ void solicitar_contexto(uint32_t pid) {
     log_trace(logger, "Contexto recibido");
 }
 
-char *cpu_fetch(uint32_t pid) {
+char *cpu_fetch() {
+
+    log_info(logger, "## PID: %u - FETCH - Program Counter: %u", cpu.pid, cpu.registros.pc);
+
     Paquete paquete;
 
     crear_paquete(&paquete, SOLICITAR_INSTRUCCION);
-    buffer_agregar_uint32(&paquete.payload, pid);
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
     buffer_agregar_uint32(&paquete.payload, cpu.registros.pc);
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);
@@ -77,8 +80,10 @@ char *cpu_fetch(uint32_t pid) {
 
 // Genera un string para loggear la instrucción que se va a ejecutar, y la loggea
 static void log_instruccion(char *const *tokens) {
-    char mensaje_log[512] = "## PID: <PID> - Ejecutando: ";
-    strncat(mensaje_log, tokens[0], sizeof(mensaje_log)-1);
+    char mensaje_log[512];
+    snprintf(mensaje_log, sizeof(mensaje_log),
+            "## PID: %u - Ejecutando: %s", cpu.pid, tokens[0]
+            );
 
     for (tokens++; *tokens != NULL; tokens++) {
         strncat(mensaje_log, " - ", sizeof(mensaje_log)-1);
@@ -118,4 +123,11 @@ void cpu_decode_execute(char *instruccion_completa) {
 finalizar:
     string_array_destroy(tokens);
     cpu.registros.pc++;
+}
+
+void enviar_contexto() {
+    Paquete paquete = { .operacion = ENVIAR_CONTEXTO };
+    buffer_agregar_registros(&paquete.payload, &cpu.registros);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
 }

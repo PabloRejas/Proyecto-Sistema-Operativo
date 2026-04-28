@@ -23,6 +23,8 @@ static void *obtener_registro(const char *nombre, TamanioRegistro *tamanio) {
         unsigned offset;
         TamanioRegistro tamanio;
     } info_registros[] = {
+        {  "PC",  offsetof(Registros,  pc),  REGISTRO_32 },
+
         {  "AX",  offsetof(Registros,  ax),  REGISTRO_8 },
         {  "BX",  offsetof(Registros,  bx),  REGISTRO_8 },
         {  "CX",  offsetof(Registros,  cx),  REGISTRO_8 },
@@ -118,8 +120,9 @@ void instruccion_jnz(char **operandos) {
 }
 void instruccion_copy_mem(char **operandos) { }
 
-/* No usé diccionario porque esto es constante en todo el programa, pero tal
- * vez me arrepiento :)
+/* No usé diccionario porque esto es constante en todo el programa. Nunca van a
+ * aparecer nuevas instrucciones que haya que meter en la tabla. Y esto me
+ * parece más simple.
  */
 const EntradaTablaInstrucciones tabla_instrucciones[] = {
     // Instrucciones "normales"

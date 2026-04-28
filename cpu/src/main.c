@@ -20,11 +20,12 @@ int main(int argc, char* argv[]) {
     // PROOF OF CONCEPT ciclo de la CPU
 
     // Dejo esta parte afuera del while porque todavía no está terminada
-    uint32_t pid = 1; //recibir_pid();
-    solicitar_contexto(pid);
+    cpu.pid = 1; //recibir_pid();
+    solicitar_contexto();
 
     while (1) {
-        char *instruccion = cpu_fetch(pid);
+        log_registros(&cpu.registros);
+        char *instruccion = cpu_fetch();
         cpu_decode_execute(instruccion);
         free(instruccion);
         /*

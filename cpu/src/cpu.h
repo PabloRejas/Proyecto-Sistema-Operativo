@@ -7,6 +7,7 @@
 
 typedef struct {
     t_config *config;
+    uint32_t pid;
     uint32_t identificador;
     Registros registros;
     int socket_kernel_scheduler,
@@ -23,11 +24,13 @@ void enviar_identificador(int socket);
 
 uint32_t recibir_pid();
 
-void solicitar_contexto(uint32_t pid);
+void solicitar_contexto();
 
-char *cpu_fetch(uint32_t pid);
+char *cpu_fetch();
 
 // testeando :(
 void cpu_decode_execute(char *instruccion_completa);
+
+void enviar_contexto();
 
 #endif
