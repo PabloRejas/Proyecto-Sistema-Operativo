@@ -86,7 +86,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     return instruccion;
 }
 
-
+//Le envio el contexto de ejecucion del proceso solicitado por la CPU, que incluye los registros y la tabla de segmentos del proceso
 void enviar_contexto(int socket, Paquete* paquete) {
 
     //leo el PID del buffer
@@ -116,8 +116,26 @@ void enviar_contexto(int socket, Paquete* paquete) {
 
     crear_buffer(&respuesta.payload);
 
-    //  agrego los registros al buffer 
+    //agrego los registros al buffer 
     buffer_agregar_registros(&respuesta.payload, &contexto->registros);
+
+
+    //le envio los segmentos del proceso al buffer, primero la cantidad de segmentos y luego por cada segmento su id_segmento, base y limite
+    uint32_t cantidad_segmentos = list_size(contexto->tabla_segmentos);
+
+    //primero mando la cantidad de segmentos
+    buffer_agregar_uint32(&respuesta.payload, cantidad_segmentos);
+
+    //  luego cada segmento
+    for (int i = 0; i < cantidad_segmentos; i++) {
+
+        t_segmento* t_segmento = list_get(contexto->tabla_segmentos, i);
+
+        buffer_agregar_uint32(&respuesta.payload, t_segmento->id_segmento);
+        buffer_agregar_uint32(&respuesta.payload, t_segmento->base);
+        buffer_agregar_uint32(&respuesta.payload, t_segmento->limite);
+    }
+
 
     //envio el buffer
     enviar_paquete(socket, &respuesta);
@@ -128,7 +146,7 @@ void enviar_contexto(int socket, Paquete* paquete) {
     free(key);
 }
 
-
+//le envio la instruccion a la CPU, dado el PID y el PC de la instruccion solicitada que recibo en el buffer del paquete
 void enviar_instruccion(int socket, Paquete* paquete) {
     
     //leo y guardo el pid y el pc del paquete recibido
@@ -179,7 +197,7 @@ uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
 }
 
 // busco el memory stick correspondiente a una direccion logica global, comparando la direccion con el rango de cada memory stick (base_global - base_global + tamanio) y retorno el memory stick que corresponda, o NULL si no se encuentra ninguno
-//esta webada la necesitare despues 
+
 t_memory_stick* buscar_stick(uint32_t direccion_global) {
     for (int i = 0; i < list_size(memory_sticks); i++) {
         t_memory_stick* stick = list_get(memory_sticks, i);
@@ -195,7 +213,7 @@ t_memory_stick* buscar_stick(uint32_t direccion_global) {
 
 
 //recibo el tamaño del Memory Stick que se conectò
-
+//ya no hace falta con lo que hizo marcos pero igual lo dejo xd
 uint32_t recibir_tamanio_ms(int socket) {
 
     Buffer buffer;
@@ -207,6 +225,60 @@ uint32_t recibir_tamanio_ms(int socket) {
    
     return tamanio;
 }
+
+// Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
+void avisar_tamanio_total(int socket_kernel_scheduler) {
+
+    //preferi q inicie en 0 y calcule en funcion de los memory sticks conectados, asi no tengo q estar sumando y restando cada vez q se conecta o desconecta un memory stick.
+    uint32_t tamanio_total = 0;
+
+    //calculo el tamaño total de memoria disponible sumando el tamaño de cada memory stick registrado
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        tamanio_total += stick->tamanio;
+    }
+
+    //armo el paquete con el tamaño total de memoria disponible
+    Paquete paquete;
+    paquete.operacion = ESPACIO_LIBRE;
+
+    crear_buffer(&paquete.payload);
+
+    buffer_agregar_uint32(&paquete.payload, tamanio_total);
+
+    //envìo el paquete a Kernel Scheduler 
+    enviar_paquete(socket_kernel_scheduler, &paquete);
+
+    destruir_buffer(&paquete.payload);
+}
+
+
+void actualizar_contexto(Paquete* paquete){
+   
+    //leo el PID del buffer
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+
+    char* key = string_itoa(pid);
+    
+    //busco el proceso en el diccionario de procesos con el PID recibido
+
+    t_proceso* proceso = dictionary_get(procesos, key);
+    
+    if (proceso == NULL) {
+        log_error(logger, "PID %u no encontrado", pid);
+        free(key);
+        return;
+    }
+
+    //leo y actualizo los registros del contexto del proceso con los registros recibidos en el buffer
+    buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
+
+ 
+    free(key);
+}
+
+
+
 
 
 // ESCRITURA DE DATOS EN MEMORIA

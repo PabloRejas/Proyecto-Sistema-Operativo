@@ -42,12 +42,13 @@ typedef enum{
 
     PEDIDO_COMPACTACION,
     FIN_COMPACTACION,
-    ESPACIO_LIBRE,
+    ESPACIO_LIBRE, //KM le envia el espacio total al KS ya que se dispone de mas memoria
 
     OP_RECIBIR_MEMORIA_MEMORY_STICK,
     OP_ESCRIBIR_MEMORY_STICK,
-    OP_LEER_MEMORY_STICK
+    OP_LEER_MEMORY_STICK,
 
+    MEMORIA_CORRUPTA //debido a que se desconectó un Memory Stick en ejecución
 
 
     //Lucas: revisar si falta alguna o sacamos alguna

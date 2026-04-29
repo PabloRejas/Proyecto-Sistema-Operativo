@@ -1,5 +1,8 @@
 #include "km_base.h"
 
+//guardo el socket del kernel scheduler para poder avisarle luego que se dispone de mas memoria 
+int socket_kernel_scheduler;
+
 void atender_cliente(int socket_descriptor) {
 
     Paquete handshake;
@@ -12,7 +15,9 @@ void atender_cliente(int socket_descriptor) {
             break;
                             }
         case HANDSHAKE_KS:
-            log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_descriptor);
+            
+            int socket_kernel_scheduler = socket_descriptor;
+            log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_kernel_scheduler);
             break;
         case HANDSHAKE_MS:
             log_info(logger, "Memory Stick Conectado");
@@ -54,6 +59,9 @@ void atender_cliente(int socket_descriptor) {
 
                 //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
                 registrar_memory_stick(socket_descriptor, tamanio);
+                
+                //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
+                avisar_tamanio_total(socket_kernel_scheduler);
                   
                 break;
                 
@@ -74,6 +82,14 @@ void atender_cliente(int socket_descriptor) {
                 //uint32_t pid, pc;
                //char* instruccion_Solicitada = obtener_instruccion(uint32_t pid, pc);
                 
+                break;
+
+
+                case ENVIAR_CONTEXTO:
+
+                //recibo el contexto de ejecucion actualizado del proceso enviado por la CPU y actualizo el contexto del proceso en el diccionario de procesos del Kernel Memory
+                actualizar_contexto(&recibido);
+
                 break;
             
             //esto bueno, sera algo asi KS-MS-IO
