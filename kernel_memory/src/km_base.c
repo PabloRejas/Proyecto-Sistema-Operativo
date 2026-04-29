@@ -278,6 +278,18 @@ void actualizar_contexto(Paquete* paquete){
 }
 
 
+//simplemente recorro la lista de huecos de memoria disponibles y sumo el tamaño de cada hueco para obtener el total de memoria libre disponible
+uint32_t memoria_total_libre() {
+
+    uint32_t total = 0;
+
+    for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
+        t_hueco* hueco = list_get(t_hueco_de_memorias, i);
+        total += hueco->tamanio;
+    }
+
+    return total;
+}
 
 
 

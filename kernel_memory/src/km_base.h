@@ -127,8 +127,13 @@ void avisar_tamanio_total(int socket_kernel_scheduler);
 //creo un segmento para un proceso dado su PID, el ID del segmento y su tamaño, calculo la base global del segmento a crear, lo agrego a la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
 void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
 
-
+//elimino un segmento de un proceso dado su PID y el ID del segmento a eliminar, lo elimino de la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
 void eliminar_segmento(uint32_t pid, uint32_t id_segmento);
+
+//Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
+uint32_t memoria_total_libre();
+
+
 
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 
@@ -140,6 +145,7 @@ void liberar_procesos();
 
 //liberacion de memoria de un memory_stick
 void destruir_memory_stick(void* memory_stick);
+
 /*
 lucas:Una cosa que vi es que la memoria no es propia de KM
 viene dinamicamente de los MS que se conectan al kernel atraves de la conexion
