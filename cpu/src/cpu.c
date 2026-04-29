@@ -25,10 +25,6 @@ void inicializar_cpu(int argc, char **argv) {
     iniciar_logger(log_file, log_name, cpu.config);
 }
 
-void enviar_identificador(int socket) {
-    enviar_bytes(socket, &cpu.identificador, sizeof(cpu.identificador));
-}
-
 uint32_t recibir_pid() {
     Paquete paquete;
     esperar_paquete(&paquete, ENVIAR_PID, cpu.socket_kernel_scheduler);
@@ -111,22 +107,20 @@ void cpu_decode_execute(char *instruccion_completa) {
 
     // Decode
     FuncionInstruccion funcion = buscar_instruccion(tokens[0]);
-    if (funcion == NULL) {
+    if (funcion) {
+        // Execute
+        log_instruccion(tokens);
+        funcion(tokens+1);
+    } else
         log_warning(logger, "Instruccion no reconocida: %s", tokens[0]);
-        goto finalizar;
-    }
 
-    // Execute
-    log_instruccion(tokens);
-    funcion(tokens+1);
-
-finalizar:
     string_array_destroy(tokens);
     cpu.registros.pc++;
 }
 
 void enviar_contexto() {
     Paquete paquete = { .operacion = ENVIAR_CONTEXTO };
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
     buffer_agregar_registros(&paquete.payload, &cpu.registros);
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);

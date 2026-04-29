@@ -53,7 +53,7 @@ static void *obtener_registro(const char *nombre, TamanioRegistro *tamanio) {
 }
 
 void instruccion_set(char **operandos) {
-    unsigned tamanio_registro;
+    TamanioRegistro tamanio_registro;
     void *registro = obtener_registro(operandos[0], &tamanio_registro);
     uint32_t valor = strtoul(operandos[1], NULL, 10);
 
@@ -128,12 +128,12 @@ const EntradaTablaInstrucciones tabla_instrucciones[] = {
     // Instrucciones "normales"
     { "NOOP",     instruccion_noop },
     { "SET",      instruccion_set },
-    { "MOV_IN",   instruccion_mov_in },
-    { "MOV_OUT",  instruccion_mov_out },
+    { "MOV_IN",   instruccion_mov_in }, // TODO
+    { "MOV_OUT",  instruccion_mov_out }, // TODO
     { "SUM",      instruccion_sum },
     { "SUB",      instruccion_sub },
     { "JNZ",      instruccion_jnz },
-    { "COPY_MEM", instruccion_copy_mem },
+    { "COPY_MEM", instruccion_copy_mem }, // TODO
 
     // Instrucciones de syscall (TODO)
     { "MUTEX_CREATE", instruccion_noop },

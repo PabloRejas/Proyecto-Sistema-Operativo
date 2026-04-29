@@ -20,8 +20,6 @@ extern CPU cpu;
 
 void inicializar_cpu(int argc, char **argv);
 
-void enviar_identificador(int socket);
-
 uint32_t recibir_pid();
 
 void solicitar_contexto();

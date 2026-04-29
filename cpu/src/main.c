@@ -16,6 +16,7 @@ int main(int argc, char* argv[]) {
     cpu.socket_kernel_memory =
         conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_MEMORY");
 
+    liberar_paquete(&handshake);
 
     // PROOF OF CONCEPT ciclo de la CPU
 
