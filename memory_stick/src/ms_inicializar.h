@@ -3,6 +3,9 @@
 
 #include <utils/conexion.h>
 
+// MARCOS: ¿Por qué no es una variable global?
+// tipo:
+//extern t_memory_stick_config memory_stick;
 typedef struct {
     char * log_level;
     char *puerto_escucha;

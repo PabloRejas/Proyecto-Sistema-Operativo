@@ -15,3 +15,34 @@ void enviar_tamanio_memory_stick(int socket, uint32_t tamanio) {
 
     liberar_paquete(&paquete);
 }
+
+
+void operacion_escribir(int socket, Paquete *paquete) {
+    log_warning(logger, "operacion_escribir en memory_stick no está implementado");
+    return;
+
+    uint32_t direccion = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
+
+    //if (direccion+tamanio >= memory_stick->tamanio)
+    // fuera de rango
+
+}
+void operacion_leer(int socket, Paquete *paquete) {
+    log_warning(logger, "operacion_leer en memory_stick no está implementado");
+    return;
+
+    uint32_t direccion = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
+
+    //if (direccion+tamanio >= memory_stick->tamanio)
+    // fuera de rango
+
+    uint8_t *memoria_de_malloc = NULL;
+
+    // Marcos: PAQUETE o algún opcode nuevo? (creo que no importa el opcode, es una respuesta)
+    Paquete respuesta = { .operacion = PAQUETE };
+    buffer_agregar(&respuesta.payload, memoria_de_malloc+direccion, tamanio);
+    enviar_paquete(socket, &respuesta);
+    liberar_paquete(&respuesta);
+}

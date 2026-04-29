@@ -40,7 +40,18 @@ int main(int argc, char* argv[]) {
     enviar_tamanio_memory_stick(memory_stick->socket_cliente, memory_stick->tamanio_stick);
 
 
+    while (1) {
+        int socket_cliente = esperar_cliente(memory_stick->socket_servidor);
+        if (socket_cliente == -1)
+            continue;
 
+        int *copia_socket_cliente = malloc(sizeof(int));
+        *copia_socket_cliente = socket_cliente;
+
+        pthread_t thread;
+        pthread_create(&thread, NULL, atender_cliente, copia_socket_cliente);
+        pthread_detach(thread);
+    }
    
     config_destroy(config); // libera la memoria del config pq ya no se necesita
 }
