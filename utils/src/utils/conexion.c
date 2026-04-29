@@ -105,7 +105,9 @@ void enviar_codigo(int socket_descriptor, op_code codigo_operacion) {
 
 op_code recibir_codigo(int socket_descriptor) {
     Paquete paq;
-    recibir_paquete(socket_descriptor, &paq);
+    bool ok = recibir_paquete(socket_descriptor, &paq);
+    if (!ok)
+        paq.operacion = CLIENTE_DESCONECTADO;
     return paq.operacion;
 }
 
@@ -136,6 +138,10 @@ bool enviar_bytes(int socket, const void *buf, ssize_t size) {
             log_perror(__FUNCTION__, "send");
             return false;
         }
+        if (bytes_enviados == 0)
+            // El receptor pudo haberse desconectado
+            return false;
+
         if (bytes_enviados >= bytes_por_enviar)
             return true;
 
@@ -158,11 +164,15 @@ bool recibir_bytes(int socket, void *buf, ssize_t size) {
     while (1) {
         // Casi siempre (pero NO siempre) se recibirán tantos bytes como pidamos.
         // Por eso hay que verificar
-        bytes_recibidos = recv(socket, puntero_bytes, bytes_por_recibir, 0);
+        bytes_recibidos = recv(socket, puntero_bytes, bytes_por_recibir, MSG_WAITALL);
         if (bytes_recibidos == -1) {
             log_perror(__FUNCTION__, "recv");
             return false;
         }
+        if (bytes_recibidos == 0)
+            // El emisor pudo haberse desconectado
+            return false;
+
         if (bytes_recibidos >= bytes_por_recibir)
             return true;
 
@@ -175,16 +185,13 @@ bool enviar_buffer(int socket, const Buffer *buffer) {
 
     bool ok = enviar_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
-        goto error;
+        return false;
 
     ok = enviar_bytes(socket, buffer->stream, buffer->size);
     if (!ok)
-        goto error;
+        return false;
 
     return true;
-error:
-    log_error(logger, __FUNCTION__);
-    return false;
 }
 
 bool recibir_buffer(int socket, Buffer *buffer) {
@@ -192,10 +199,11 @@ bool recibir_buffer(int socket, Buffer *buffer) {
     // No sé el tamaño del stream, voy a pedirlo primero
     bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
-        goto error;
+        return false;
 
     buffer->offset = 0;
     if (buffer->size == 0) {
+        // No queremos bloquear a recv
         buffer->stream = NULL;
         return true;
     }
@@ -212,12 +220,9 @@ bool recibir_buffer(int socket, Buffer *buffer) {
     // Por fin puedo recibir el stream del buffer! :D
     ok = recibir_bytes(socket, buffer->stream, buffer->size);
     if (!ok)
-        goto error;
+        return false;
 
     return true;
-error:
-    log_error(logger, __FUNCTION__);
-    return false;
 }
 
 
@@ -238,31 +243,25 @@ bool enviar_paquete(int socket, const Paquete *paquete) {
 
     bool ok = enviar_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
     if (!ok)
-        goto error;
+        return false;
 
     ok = enviar_buffer(socket, &paquete->payload);
     if (!ok)
-        goto error;
+        return false;
 
     return true;
-error:
-    log_error(logger, __FUNCTION__);
-    return false;
 }
 
 bool recibir_paquete(int socket, Paquete *paquete) {
     bool ok = recibir_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
     if (!ok)
-        goto error;
+        return false;
 
     ok = recibir_buffer(socket, &paquete->payload);
     if (!ok)
-        goto error;
+        return false;
 
     return true;
-error:
-    log_error(logger, __FUNCTION__);
-    return false;
 }
 
 void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {

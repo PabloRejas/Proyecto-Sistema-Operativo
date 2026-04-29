@@ -33,7 +33,9 @@ void atender_cliente(int socket_descriptor) {
 
     while (1) {
         Paquete recibido;
-        recibir_paquete(socket_descriptor, &recibido);
+        bool ok = recibir_paquete(socket_descriptor, &recibido);
+        if (!ok)
+            break;
 
         if (recibido.operacion == CLIENTE_DESCONECTADO) break;
         log_info(logger, "Operación recibida: %d", recibido.operacion);
