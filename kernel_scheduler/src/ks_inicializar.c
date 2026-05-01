@@ -8,9 +8,8 @@ int socket_kernel_memory;
 
 void inicializar_kernel_scheduler(void) {
     // MARCOS: En teoría el archivo de config se obtiene de argv[1]
-    config = config_create("configs/kernel_scheduler.config");
+    config = config_create(argv[1]);
     iniciar_logger("kernel_scheduler.log", "KSched", config);
-    log_info(logger, "Iniciando...");
     inicializar_colas();
-    log_info(logger, "iniciando..");
+    log_info(logger, "iniciando...");
 }

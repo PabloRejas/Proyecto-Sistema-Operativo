@@ -51,9 +51,13 @@ void atender_cliente(int socket_descriptor) {
     enviar_handshake(socket_descriptor, HANDSHAKE_OK);
 
     while (1) {
-        op_code operacion_recibida = recibir_codigo(socket_descriptor);
-        if (operacion_recibida == CLIENTE_DESCONECTADO) break;
-        log_info(logger, "Operación recibida: %d", operacion_recibida);
+        Paquete paquete;
+        bool ok = recibir_paquete(socket_descriptor, &paquete);
+        if (!ok) break;// cliente desconectado
+    
+        log_info(logger, "Operación recibida: %d", paquete.operacion);
+    
+        liberar_paquete(&paquete);
     }
 }
 
