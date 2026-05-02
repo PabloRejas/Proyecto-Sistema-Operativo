@@ -15,6 +15,9 @@ void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
              estado_a_string(nuevo_estado));
 }
 
+// ~~~~~~~~~~~~~~~~~~~~~~~~ HILO DEL PLANIFICADPR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
 //un hilo aparte que se va a dedicar moverse entre colas
 static void *bucle_planificador(void *arg) { //no creo que lo usemos en otro lado
     (void)arg; //pthread_create me exigia void*(*)(void*), pero no usamos arg xd, igual creo que se ouede mejorar
@@ -35,6 +38,9 @@ void iniciar_hilo_planificador(void) {
 }
 
 
+// ~~~~~~~~~~~~~~~~~~~~~~~~ P. LARHO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
 void planificar_largo_plazo(void) {
     t_proceso *proceso = sacar_de_new(); //hay alguien esperando a ser atendido?????
     if (!proceso) return;  // nop, entonces salimos
@@ -43,8 +49,52 @@ void planificar_largo_plazo(void) {
     agregar_a_ready(proceso);  
 }
 
+//~~~~~~~~~~~~~~~~~~~~~~~~~~~ P. CORTO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+/*
+[AUN EN DESARROLLO] lucas: despues lo continuo bien
+
+//decide que proceso ejecutar segun el algorimo
+t_proceso *elegir_siguiente_de_ready(void) {
+    if (strcmp(planificador_algoritmo, "FIFO") == 0
+     || strcmp(planificador_algoritmo, "RR") == 0) {
+        return sacar_de_ready();  
+    }
+
+    return NULL; 
+}
+
+*/
+
 void planificar_corto_plazo(void) {
-    //por completar
+
+    /* [AUN EN DESARROLLO] lucas: me ire a dormir que ya es muy tarde veo si lo continuo el Jueves
+
+
+    if (!cpus_conectadas || list_is_empty(cpus_conectadas)) return; //si no hay CPUs no hay nada que hacer, ni modo
+
+    for (int i = 0; i < list_size(cpus_conectadas); i++) {
+        t_cpu_info *cpu = list_get(cpus_conectadas, i);
+
+        //convertimos el cpu_id a string porque el dictionary de commons usa strings como key
+        char clave_cpu[16];
+        sprintf(clave_cpu, 16, "%d", cpu->cpu_id); ///creo que se puede mejorar, incluso probar con string_itoa , string_from_format 
+                                                    //queson de la commons/string.h  xd
+
+        if (dictionary_has_key(procesos_en_exec, clave_cpu)) continue; 
+
+        t_proceso *proceso = elegir_siguiente_de_ready();
+        if (!proceso) break; //pensar que si READY esta vacio ya no tiene sentido seguir mirando las otras CPUs
+
+        asignar_proceso_a_cpu(cpu->cpu_id, proceso);
+
+        Paquete paquete_envio_pid;
+        crear_paquete(&paquete_envio_pid, DEVOLVER_PID);
+        buffer_agregar_uint32(&paquete_envio_pid.payload, proceso->pid);
+        enviar_paquete(cpu->socket_fd, &paquete_envio_pid);
+        liberar_paquete(&paquete_envio_pid);
+    } */
 }
 
 
