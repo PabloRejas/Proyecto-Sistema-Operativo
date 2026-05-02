@@ -19,11 +19,14 @@ typedef struct {
     uint32_t prioridad;
     estado_proceso estado;
     uint32_t quantum_restante;
+    char *path_instrucciones;
 } t_proceso;
 
 t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad); //lucas: puntero para que sobreviva en el heap
 void destruir_proceso(t_proceso *proceso);
 char *estado_a_string(estado_proceso estado);
+
+void cargar_proceso_inicial(const char *path_archivo_instrucciones);
 
 #endif
 
