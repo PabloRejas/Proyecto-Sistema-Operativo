@@ -22,13 +22,16 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     proceso->contexto_de_ejecucion->tabla_segmentos = list_create();
 
     //  Abrir archivo 
-    FILE* file = fopen(path, "r");
+    char *path_completo = string_from_format("%s/%s", path_base_scripts, path);
+    FILE* file = fopen(path_completo, "r");
 
     if (file == NULL) {
-        log_error(logger, "No se pudo abrir el archivo: %s", path);
+        log_error(logger, "No se pudo abrir el archivo: %s", path_completo);
+        free(path_completo);
         free(proceso);
         return NULL;
     }
+    free(path_completo);
 
     // Lee las líneas del archivo de pseudocodigo 
     char* linea = NULL; //getline si recibe el primer parametro como null, asigna memoria dinamicamente con malloc

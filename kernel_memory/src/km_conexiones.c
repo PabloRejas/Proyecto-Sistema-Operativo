@@ -49,8 +49,6 @@ void atender_cliente(int socket_descriptor) {
         switch (recibido.operacion) {
             
                 case OP_RECIBIR_MEMORIA_MEMORY_STICK:
-                
-
                 //recibo la memoria del Memory Stick que se conectò
                 uint32_t tamanio = buffer_leer_uint32(&recibido.payload);
 
@@ -64,16 +62,11 @@ void atender_cliente(int socket_descriptor) {
                 avisar_tamanio_total(socket_kernel_scheduler);
                   
                 break;
-                
-
                 case SOLICITAR_CONTEXTO:
 
                 //Envio el contexto de ejecucion del proceso solicitado por la CPU
                 enviar_contexto(socket_descriptor, &recibido);
-
-             
                 break;
-
                 case SOLICITAR_INSTRUCCION:
                
                 //recibo el pid y el pc de la instruccion solicitada
@@ -83,13 +76,10 @@ void atender_cliente(int socket_descriptor) {
                //char* instruccion_Solicitada = obtener_instruccion(uint32_t pid, pc);
                 
                 break;
-
-
                 case ENVIAR_CONTEXTO:
 
                 //recibo el contexto de ejecucion actualizado del proceso enviado por la CPU y actualizo el contexto del proceso en el diccionario de procesos del Kernel Memory
                 actualizar_contexto(&recibido);
-
                 break;
             
             //esto bueno, sera algo asi KS-MS-IO

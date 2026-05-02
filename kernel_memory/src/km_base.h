@@ -15,6 +15,7 @@ extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 //estructuras del Kernel Memory 
+extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 
