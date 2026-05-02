@@ -5,11 +5,28 @@ t_config *config;
 int socket_servidor;
 int socket_kernel_memory;
 
+char *planificador_algoritmo = NULL;
+uint32_t quantum_rr = 0;
+t_dictionary *lista_mutexes = NULL;
 
-void inicializar_kernel_scheduler(void) {
-    // MARCOS: En teoría el archivo de config se obtiene de argv[1]
-    config = config_create(argv[1]);
+
+
+void inicializar_kernel_scheduler(int argc, char **argv) {
+
+    if (argc != 3){
+        fprintf(stderr, "Uso: %s [Archivo Config] [Path al Proceso Inicial]\n", *argv);
+        exit(EXIT_FAILURE);
+    }
+
+    config = iniciar_config(argv[1]);
     iniciar_logger("kernel_scheduler.log", "KSched", config);
+
+    planificador_algoritmo = strdup(config_get_string_value(config, "PLANIFICATION_ALGORITHM")); //strdup hace una copia propia,asi si despues destruimos el config, nuestro string sigue vivo xd
+    quantum_rr = config_get_int_value(config, "RR_QUANTUM");
+
     inicializar_colas();
-    log_info(logger, "iniciando...");
+    lista_mutexes = dictionary_create();
+
+    //lucas: para el debugging xd
+    log_info(logger, "Algoritmo: %s | quantum: %u", planificador_algoritmo, quantum_rr);
 }
