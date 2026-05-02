@@ -1,6 +1,7 @@
 #include "ks_inicializar.h"
 #include "ks_conexiones.h"
 #include "ks_proceso.h"
+#include "ks_planificador.h"
 
 int main(int argc, char* argv[]) {
     inicializar_kernel_scheduler(argc, argv);
@@ -12,6 +13,7 @@ int main(int argc, char* argv[]) {
     }
 
     cargar_proceso_inicial(argv[2]);
+    iniciar_hilo_planificador();
     iniciar_servidor_kernel_scheduler();
     return 0;
     //asi de corto lo dejamos :P

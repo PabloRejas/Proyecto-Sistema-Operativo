@@ -25,6 +25,7 @@ void agregar_a_ready(t_proceso *proceso);
 void agregar_a_blocked(t_proceso *proceso);
 t_proceso *sacar_de_ready(void);
 t_proceso *sacar_de_exec(char *cpu_id);
+t_proceso *sacar_de_new(void);
 void asignar_a_exec(char *cpu_id, t_proceso *proceso);
 
 #endif

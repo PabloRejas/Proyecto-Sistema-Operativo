@@ -71,6 +71,13 @@ t_proceso *sacar_de_exec(char *cpu_id)
     return p;
 }
 
+t_proceso *sacar_de_new(void) {
+    pthread_mutex_lock(&mutex_cola_new);
+    t_proceso *p = list_remove(cola_new, 0);
+    pthread_mutex_unlock(&mutex_cola_new);
+    return p;
+}
+
 void destruir_colas(void)
 {
     list_destroy_and_destroy_elements(cola_new, (void *)destruir_proceso); //lucas: ya que list_destroy no liberaba los elementos de la lista
