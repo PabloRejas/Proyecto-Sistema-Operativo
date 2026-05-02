@@ -15,5 +15,4 @@ extern char *planificador_algoritmo;
 extern uint32_t quantum_rr;
 extern t_dictionary *lista_mutexes;
 
-
 #endif

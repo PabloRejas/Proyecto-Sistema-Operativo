@@ -10,7 +10,7 @@ typedef enum {
     ESTADO_EXEC,
     ESTADO_BLOCKED,
     ESTADO_EXIT,
-    ESTADO_SUSP_READY, //Lucas: los SUSP corresponden al Checkpoint 3, asi que faltara de implementar mas adelante...
+    ESTADO_SUSP_READY, s
     ESTADO_SUSP_BLOCKED
 } estado_proceso;
 
@@ -29,5 +29,3 @@ char *estado_a_string(estado_proceso estado);
 void cargar_proceso_inicial(const char *path_archivo_instrucciones);
 
 #endif
-
-

@@ -26,8 +26,8 @@ bool mutex_lock(const char *nombre, t_proceso *proceso_solicitante) {
     if (mutex->dueno_pid == -1) { //esta libre, lo tomamos al toque 
         mutex->dueno_pid = proceso_solicitante->pid;
         log_info(logger, "## (%u) Toma el Mutex %s", proceso_solicitante->pid, nombre);
-        return true;
-    }
+        return true;}
+        
     queue_push(mutex->espera, proceso_solicitante);
     return false; 
 }

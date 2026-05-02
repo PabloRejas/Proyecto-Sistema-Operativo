@@ -1,12 +1,8 @@
 #include <utils/hello.h>
-
 #include "cpu.h"
 
 int main(int argc, char* argv[]) {
-
     inicializar_cpu(argc, argv);
-
-
     Paquete handshake = { .operacion = HANDSHAKE_CPU };
     buffer_agregar_uint32(&handshake.payload, cpu.identificador);
 

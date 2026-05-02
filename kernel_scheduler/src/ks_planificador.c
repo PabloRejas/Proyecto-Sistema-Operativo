@@ -2,7 +2,6 @@
 #include "ks_colas.h"
 #include <unistd.h> //para el usleep xd
 
-
 void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
     if (proceso == NULL) return; //para evitar que se rompa con null
 
@@ -14,7 +13,6 @@ void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
              estado_a_string(estado_anterior),
              estado_a_string(nuevo_estado));
 }
-
 // ~~~~~~~~~~~~~~~~~~~~~~~~ HILO DEL PLANIFICADPR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
@@ -37,9 +35,7 @@ void iniciar_hilo_planificador(void) {
     log_info(logger, "Hilo planificador iniciado"); //para el debugging nomas
 }
 
-
 // ~~~~~~~~~~~~~~~~~~~~~~~~ P. LARHO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
 
 void planificar_largo_plazo(void) {
     t_proceso *proceso = sacar_de_new(); //hay alguien esperando a ser atendido?????
@@ -48,9 +44,7 @@ void planificar_largo_plazo(void) {
     cambiar_estado_proceso(proceso, ESTADO_READY); 
     agregar_a_ready(proceso);  
 }
-
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~ P. CORTO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
 
 /*
 [AUN EN DESARROLLO] lucas: despues lo continuo bien
@@ -64,7 +58,6 @@ t_proceso *elegir_siguiente_de_ready(void) {
 
     return NULL; 
 }
-
 */
 
 void planificar_corto_plazo(void) {
@@ -96,7 +89,6 @@ void planificar_corto_plazo(void) {
         liberar_paquete(&paquete_envio_pid);
     } */
 }
-
 
 void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso) {
     cambiar_estado_proceso(proceso, ESTADO_EXEC); 

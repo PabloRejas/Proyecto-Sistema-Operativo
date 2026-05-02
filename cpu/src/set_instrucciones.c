@@ -143,7 +143,7 @@ const EntradaTablaInstrucciones tabla_instrucciones[] = {
     { "MEM_FREE",     instruccion_noop },
     { "SLEEP",        instruccion_noop },
     { "STDOUT",       instruccion_noop },
-    { "STDIN",        instruccion_noop },
+    { "STDIN",        instruccion_noop }, //Lucas: ame la estructura, muy geometyrica :O
     { "INIT_PROC",    instruccion_noop },
     { "EXIT",         instruccion_noop },
 };

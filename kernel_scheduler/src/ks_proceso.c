@@ -57,6 +57,3 @@ void cargar_proceso_inicial(const char *path_archivo_instrucciones){
 
     solicitar_creacion_proceso_a_memoria(0, path_archivo_instrucciones); //Lucas: le avisamos a KM que cree el proce ahi tambien, KM tiene que cargar las instruciones en memoria para la CPU pueda pedirlas
 }
-
-
-

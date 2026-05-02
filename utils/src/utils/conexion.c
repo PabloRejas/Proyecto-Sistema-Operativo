@@ -226,10 +226,7 @@ bool recibir_buffer(int socket, Buffer *buffer) {
 }
 
 
-// ---------------- Funciones de paquete
-//LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
-// Ahi es donde tenemos que aplicar lo de serializacion xd
-
+// ---------------- Funciones de paquete ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 void crear_paquete(Paquete *paquete, op_code operacion) {
     paquete->operacion = operacion;
     crear_buffer(&paquete->payload);
@@ -276,7 +273,6 @@ void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
         log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->operacion);
     }
 }
-
 
 void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char **ip, const char **puerto) {
     char ip_key[256] = "IP_";

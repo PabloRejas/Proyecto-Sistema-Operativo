@@ -5,7 +5,6 @@
 //VARIABLES GLOBALES 
 extern int socket_kernel_scheduler; //necesario para avisar al Kernel Scheduler que se dispone de mas memoria
 
-
 void atender_cliente(int socket_descriptor);
 void* thread_atender_cliente(void *arg);
 

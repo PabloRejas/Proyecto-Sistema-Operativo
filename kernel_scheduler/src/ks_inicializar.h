@@ -3,7 +3,6 @@
 
 #include "ks_base.h"
 
-//t_proceso* crear_proceso(uint32_t pid);
 void inicializar_kernel_scheduler(int argc, char **argv);
 
 #endif

@@ -82,10 +82,7 @@ void enviar_codigo(int socket_descriptor, op_code codigo_operacion);
 op_code recibir_codigo(int socket_descriptor);
 void liberar_conexion(int socket_descriptor);
 
-
-
 /* FUNCIONES PARA ENVIAR Y RECIBIR. ORDENADAS DE MÁS "LOW LEVEL" A "HIGH LEVEL" */
-
 
 /* Wrapper para send que se asegura de enviar toda la información en una sola
  * llamada. Retorna false si hubo error. */

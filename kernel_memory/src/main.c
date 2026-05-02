@@ -22,12 +22,8 @@ int main(int argc, char *argv[]) {
         pthread_create(&thread, NULL, thread_atender_cliente, socket_cliente_dinamico);
         pthread_detach(thread);
     }
-    
-    
-   
 
     //se libera memoria
-    
     liberar_procesos();
     list_destroy_and_destroy_elements(memory_sticks, destruir_memory_stick);
     list_destroy_and_destroy_elements(t_hueco_de_memorias, free);

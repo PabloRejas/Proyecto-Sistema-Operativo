@@ -17,18 +17,13 @@ typedef struct {
 } CPU;
 
 extern CPU cpu;
-
 void inicializar_cpu(int argc, char **argv);
-
 uint32_t recibir_pid();
-
 void solicitar_contexto();
-
 char *cpu_fetch();
 
 // testeando :(
 void cpu_decode_execute(char *instruccion_completa);
-
 void enviar_contexto();
 
 #endif

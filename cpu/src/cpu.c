@@ -4,7 +4,6 @@
 CPU cpu = {};
 
 void inicializar_cpu(int argc, char **argv) {
-
     // Leer argumentos de consola
     if (argc != 3) {
         fprintf(stderr, "Uso: %s [Archivo Config] [Identificador]\n", *argv);
@@ -21,7 +20,6 @@ void inicializar_cpu(int argc, char **argv) {
 
     // Para organizar los múltiples archivos log de CPU en un único directorio
     crear_directorio(log_dir);
-
     iniciar_logger(log_file, log_name, cpu.config);
 }
 
@@ -35,7 +33,6 @@ uint32_t recibir_pid() {
 
 void solicitar_contexto() {
     Paquete paquete;
-
     log_trace(logger, "Solicitando contexto...");
 
     // Solicitar el contexto asociado al PID...
@@ -49,14 +46,11 @@ void solicitar_contexto() {
 
     // Deserializar el contexto de ejecución
     buffer_leer_registros(&paquete.payload, &cpu.registros);
-
     liberar_paquete(&paquete);
-
     log_trace(logger, "Contexto recibido");
 }
 
 char *cpu_fetch() {
-
     log_info(logger, "## PID: %u - FETCH - Program Counter: %u", cpu.pid, cpu.registros.pc);
 
     Paquete paquete;

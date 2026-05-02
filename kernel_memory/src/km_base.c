@@ -9,10 +9,7 @@ Paquete paquete;
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
 t_proceso* crear_proceso(uint32_t pid, char* path) {
-
-    //  Crear proceso 
     t_proceso* proceso = malloc(sizeof(t_proceso));
-
     proceso->pid = pid;
     proceso->path_instrucciones = string_duplicate(path); 
     proceso->instrucciones = list_create();
@@ -36,14 +33,10 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     // Lee las líneas del archivo de pseudocodigo 
     char* linea = NULL; //getline si recibe el primer parametro como null, asigna memoria dinamicamente con malloc
     size_t len = 0; //si el segundo parametro es 0, getline asigna memoria y actualiza el valor con el tamaño asignado
-
     //en vez de usar getline se podia con fgets, pero el buffer debia asignarle un limite a leer por linea, abierto a sugerencias
     while (getline(&linea, &len, file) != -1)  {
-
         string_trim_right(&linea); //remueve los espacios en blanco al final de la linea, incuyendo el /n que indica el fin de una instruccion
-
         char* instruccion = string_duplicate(linea); //la instruccion leida se guarda en instruccion 
-
         list_add(proceso->instrucciones, instruccion); //se añade la instruccion en la lista de instrucciones del proceso 
     }
     //libero memoria 
@@ -52,24 +45,17 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 
      // Guardar el pid en la key del diccionario de procesos, y el proceso como valor
     char* key = string_itoa(pid); // commons
-
     dictionary_put(procesos, key, proceso);
-
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
     log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
 
     return proceso;
 }
 
-
-
 //OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
  char* obtener_instruccion(uint32_t pid, uint32_t pc) {
-
     char* key = string_itoa(pid);
-
     t_proceso* proceso = dictionary_get(procesos, key);
-
     free(key);
 
     if (proceso == NULL) {
@@ -81,9 +67,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
         log_warning(logger, "PC fuera de rango (PID %d, PC %d)", pid, pc);
         return NULL;
     }
-
     char* instruccion = list_get(proceso->instrucciones, pc);
-
     log_info(logger, "PID %d - PC %d → %s", pid, pc, instruccion);
 
     return instruccion;
@@ -91,14 +75,10 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 
 //Le envio el contexto de ejecucion del proceso solicitado por la CPU, que incluye los registros y la tabla de segmentos del proceso
 void enviar_contexto(int socket, Paquete* paquete) {
-
-    //leo el PID del buffer
-    uint32_t pid = buffer_leer_uint32(&paquete->payload);
-
+    uint32_t pid = buffer_leer_uint32(&paquete->payload); //leo el PID del buffer
     char* key = string_itoa(pid);
     
-    //busco el proceso en el diccionario de procesos con el PID recibido
-
+ //busco el proceso en el diccionario de procesos con el PID recibido
     t_proceso* proceso = dictionary_get(procesos, key);
     
     if (proceso == NULL) {
@@ -107,21 +87,13 @@ void enviar_contexto(int socket, Paquete* paquete) {
         return;
     }
 
-
     t_contexto_Proceso* contexto = proceso->contexto_de_ejecucion;
-
 
     //armo la respuesta con el contexto del proceso solicitado
     Paquete respuesta;
-    
-    
     respuesta.operacion = ENVIAR_CONTEXTO;
-
     crear_buffer(&respuesta.payload);
-
-    //agrego los registros al buffer 
-    buffer_agregar_registros(&respuesta.payload, &contexto->registros);
-
+    buffer_agregar_registros(&respuesta.payload, &contexto->registros); //agrego los registros al buffer 
 
     //le envio los segmentos del proceso al buffer, primero la cantidad de segmentos y luego por cada segmento su id_segmento, base y limite
     uint32_t cantidad_segmentos = list_size(contexto->tabla_segmentos);
@@ -131,7 +103,6 @@ void enviar_contexto(int socket, Paquete* paquete) {
 
     //  luego cada segmento
     for (int i = 0; i < cantidad_segmentos; i++) {
-
         t_segmento* t_segmento = list_get(contexto->tabla_segmentos, i);
 
         buffer_agregar_uint32(&respuesta.payload, t_segmento->id_segmento);
@@ -139,19 +110,13 @@ void enviar_contexto(int socket, Paquete* paquete) {
         buffer_agregar_uint32(&respuesta.payload, t_segmento->limite);
     }
 
-
-    //envio el buffer
-    enviar_paquete(socket, &respuesta);
-    
-    //libero el buffer
-    destruir_buffer(&respuesta.payload);
-
+    enviar_paquete(socket, &respuesta); //envio el buffer
+    destruir_buffer(&respuesta.payload); //libero el buffer
     free(key);
 }
 
 //le envio la instruccion a la CPU, dado el PID y el PC de la instruccion solicitada que recibo en el buffer del paquete
 void enviar_instruccion(int socket, Paquete* paquete) {
-    
     //leo y guardo el pid y el pc del paquete recibido
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
     uint32_t pc  = buffer_leer_uint32(&paquete->payload);
@@ -163,18 +128,14 @@ void enviar_instruccion(int socket, Paquete* paquete) {
     respuesta.operacion = ENVIAR_INSTRUCCION;
 
     crear_buffer(&respuesta.payload);
-
     buffer_agregar_string(&respuesta.payload, instruccion);
-
     enviar_paquete(socket, &respuesta);
-
     destruir_buffer(&respuesta.payload);
 }
 
-//registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y su base global calculada a partir de los demás memory sticks ya registrados
-
+//registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y 
+//su base global calculada a partir de los demás memory sticks ya registrados
 void registrar_memory_stick(int socket, uint32_t tamanio) {
-
     t_memory_stick* stick = malloc(sizeof(t_memory_stick));
 
     stick->socket = socket;
@@ -182,12 +143,10 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     stick->base_global = calcular_base_global(tamanio);
 
     list_add(memory_sticks, stick);
-
     log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
 
-//calculo la direccion base del memory stick respecto a la suma de los demas memory sticks ya registrados (podria haber una mejor forma pero K.I.S.S) 
-
+//calculo la direccion base del memory stick respecto a la suma de los demas memory sticks ya registrados (podria haber una mejor forma pero K.I.S.S) :O
 uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
     uint32_t base = 0;
 
@@ -195,12 +154,11 @@ uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
         t_memory_stick* stick = list_get(memory_sticks, i);
         base += stick->tamanio;
     }
-
     return base;
 }
 
-// busco el memory stick correspondiente a una direccion logica global, comparando la direccion con el rango de cada memory stick (base_global - base_global + tamanio) y retorno el memory stick que corresponda, o NULL si no se encuentra ninguno
-
+// busco el memory stick correspondiente a una direccion logica global, comparando la direccion con el 
+// rango de cada memory stick (base_global - base_global + tamanio) y retorno el memory stick que corresponda, o NULL si no se encuentra ninguno
 t_memory_stick* buscar_stick(uint32_t direccion_global) {
     for (int i = 0; i < list_size(memory_sticks); i++) {
         t_memory_stick* stick = list_get(memory_sticks, i);
@@ -213,25 +171,18 @@ t_memory_stick* buscar_stick(uint32_t direccion_global) {
     return NULL;
 }
 
-
-
 //recibo el tamaño del Memory Stick que se conectò
 //ya no hace falta con lo que hizo marcos pero igual lo dejo xd
 uint32_t recibir_tamanio_ms(int socket) {
-
     Buffer buffer;
     recibir_buffer(socket, &buffer);
-
     uint32_t tamanio = buffer_leer_uint32(&buffer);
-
     destruir_buffer(&buffer);
-   
     return tamanio;
 }
 
 // Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
 void avisar_tamanio_total(int socket_kernel_scheduler) {
-
     //preferi q inicie en 0 y calcule en funcion de los memory sticks conectados, asi no tengo q estar sumando y restando cada vez q se conecta o desconecta un memory stick.
     uint32_t tamanio_total = 0;
 
@@ -246,25 +197,17 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
     paquete.operacion = ESPACIO_LIBRE;
 
     crear_buffer(&paquete.payload);
-
     buffer_agregar_uint32(&paquete.payload, tamanio_total);
 
-    //envìo el paquete a Kernel Scheduler 
     enviar_paquete(socket_kernel_scheduler, &paquete);
-
     destruir_buffer(&paquete.payload);
 }
 
-
 void actualizar_contexto(Paquete* paquete){
-   
     //leo el PID del buffer
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
-
     char* key = string_itoa(pid);
-    
     //busco el proceso en el diccionario de procesos con el PID recibido
-
     t_proceso* proceso = dictionary_get(procesos, key);
     
     if (proceso == NULL) {
@@ -275,51 +218,35 @@ void actualizar_contexto(Paquete* paquete){
 
     //leo y actualizo los registros del contexto del proceso con los registros recibidos en el buffer
     buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
-
- 
     free(key);
 }
 
-
 //simplemente recorro la lista de huecos de memoria disponibles y sumo el tamaño de cada hueco para obtener el total de memoria libre disponible
 uint32_t memoria_total_libre() {
-
     uint32_t total = 0;
 
     for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
         t_hueco* hueco = list_get(t_hueco_de_memorias, i);
         total += hueco->tamanio;
     }
-
     return total;
 }
-
-
 
 // ESCRITURA DE DATOS EN MEMORIA
 u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
-
     //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
-
     log_info(logger, "Pedido de escritura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
-
-     return 0; // OK
+     return 0;
 }
 
 //LECTURA DE DATOS EN MEMORIA
 u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
     log_info(logger,"Pedido de lectura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
-
      //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
-
-    return 0; // OK
+    return 0;
 }
-
-
-
-
 
 //LIBERACION DE MEMORIA
 
@@ -331,11 +258,8 @@ void destruir_proceso(void* p) {
     //esto lo hize para en la funcion liberar_procesos, poder usarla directamente en dictionary_destroy_and_destroy_elements, que recibe una funcion de liberacion de memoria 
     // y la debe recibir como un puntero generico (void*) 
     t_proceso* proceso = (t_proceso*) p;
-
-    // liberar path
     free(proceso->path_instrucciones);
 
-    // liberar instrucciones (cada string)
     void liberar_instruccion(void* instruccion) {
         free(instruccion);
     }
@@ -344,28 +268,21 @@ void destruir_proceso(void* p) {
     // liberar tabla de segmentos (si está vacía igual ok)
     list_destroy(proceso->contexto_de_ejecucion->tabla_segmentos);
 
-    // liberar contexto
     free(proceso->contexto_de_ejecucion);
-
-    // liberar proceso
     free(proceso);
 }
 
 //libera toda la memoria ocupada por todos los procesos
 void liberar_procesos() {
-
     //libera la memoria de cada proceso del diccionario y luego el propio diccionario
     dictionary_destroy_and_destroy_elements(procesos, destruir_proceso);
 }
 
-
 void destruir_memory_stick(void* stick) {
-
     // convertir el puntero genérico a t_memory_stick* para acceder a sus campos
     t_memory_stick* memory_stick = (t_memory_stick*) stick;
 
     //libera la memoria asignada al Memory Stick
     free(memory_stick->memoria);
-
     free(memory_stick);
 }

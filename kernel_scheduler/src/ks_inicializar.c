@@ -9,10 +9,7 @@ char *planificador_algoritmo = NULL;
 uint32_t quantum_rr = 0;
 t_dictionary *lista_mutexes = NULL;
 
-
-
 void inicializar_kernel_scheduler(int argc, char **argv) {
-
     if (argc != 3){
         fprintf(stderr, "Uso: %s [Archivo Config] [Path al Proceso Inicial]\n", *argv);
         exit(EXIT_FAILURE);
