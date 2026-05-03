@@ -33,7 +33,7 @@ void inicializar_kernel_memory(void) {
     int compact_delay = config_get_int_value(config, "COMPACTION_DELAY");
     
     if(strcmp(enviroment_config, "TEST") == 0) {
-        path_base_scripts = '.';
+        path_base_scripts = strdup(".");
     } else {
         path_base_scripts = strdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
     }
