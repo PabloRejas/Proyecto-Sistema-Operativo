@@ -1,14 +1,6 @@
 #pragma once
-
-#include <commons/string.h>
-#include <commons/log.h>
-#include <commons/config.h>
-#include <commons/collections/list.h>
-#include <commons/temporal.h>
-
-#include<stdlib.h> // EXIT_FAILURE
-#include<string.h> // strdup
-
+#include <utils/base.h>
+#include <utils/conexion.h>
 
 // Atributos de configuracion
 extern const char* LOG_LEVEL;
