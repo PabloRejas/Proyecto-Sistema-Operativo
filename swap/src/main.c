@@ -1,6 +1,6 @@
 #include <utils/hello.h>
 #include <utils/conexion.h>
-
+#include "swap_base.h"
 t_config *config;
 int socket_kernel_scheduler;
 
