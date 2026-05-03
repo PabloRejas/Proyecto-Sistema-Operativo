@@ -21,6 +21,7 @@ void inicializar_kernel_memory(int argc, char **argv) {
 
 
 void inicializar_kernel_memory(void) {
+    char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
     config = config_create("configs/kernel_memory.config");
     iniciar_logger("kernel_memory.log", "KMem", config);
 
@@ -31,7 +32,12 @@ void inicializar_kernel_memory(void) {
     int instr_delay = config_get_int_value(config, "INSTRUCTION_DELAY");
     int compact_delay = config_get_int_value(config, "COMPACTION_DELAY");
     
-    path_base_scripts = strdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
+    if(strcmp(enviroment_config, "TEST") == 0) {
+        path_base_scripts = '.';
+    } else {
+        path_base_scripts = ifstrdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
+    }
+    path_base_scripts = ifstrdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
 
     log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", segment_max, strategy);
     log_info(logger, "Delays: INSTRUCTION=%d, COMPACTION=%d", instr_delay, compact_delay);
