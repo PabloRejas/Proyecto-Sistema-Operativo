@@ -108,6 +108,7 @@ op_code recibir_codigo(int socket_descriptor) {
     bool ok = recibir_paquete(socket_descriptor, &paq);
     if (!ok)
         paq.operacion = CLIENTE_DESCONECTADO;
+    liberar_paquete(&paq);
     return paq.operacion;
 }
 
@@ -128,6 +129,10 @@ bool enviar_bytes(int socket, const void *buf, ssize_t size) {
     const uint8_t *puntero_bytes = buf;
     ssize_t bytes_por_enviar = size;
     ssize_t bytes_enviados;
+
+    if (size == 0)
+        // Enviar 0 bytes no causa ningún error
+        return true;
 
     while (1) {
         // Casi siempre (pero NO siempre) se enviarán tantos bytes como pidamos.
@@ -251,8 +256,10 @@ bool enviar_paquete(int socket, const Paquete *paquete) {
 
 bool recibir_paquete(int socket, Paquete *paquete) {
     bool ok = recibir_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
-    if (!ok)
+    if (!ok) {
+        crear_buffer(&paquete->payload); // para que el buffer tenga un valor conocido
         return false;
+    }
 
     ok = recibir_buffer(socket, &paquete->payload);
     if (!ok)
@@ -266,14 +273,14 @@ void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
         recibir_paquete(socket, paquete);
         if (paquete->operacion == operacion_esperada)
             break;
-        // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o
-        destruir_buffer(&paquete->payload);
+        // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o (meh)
+        liberar_paquete(paquete);
 
         log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->operacion);
     }
 }
 
-void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char **ip, const char **puerto) {
+static void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char **ip, const char **puerto) {
     char ip_key[256] = "IP_";
     char puerto_key[256] = "PUERTO_";
 
@@ -288,17 +295,14 @@ void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char
     *puerto = config_get_string_value(config, puerto_key);
 }
 
-int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+int conectar_modulo(op_code tipo_handshake, t_config *config, const char *nombre_modulo) {
     // Se enviará un paquete con payload vacío
     Paquete paquete;
     crear_paquete(&paquete, tipo_handshake);
-
     int socket = conectar_modulo_con_paquete(&paquete, config, nombre_modulo);
-
-    liberar_paquete(&paquete);
     return socket;
 }
-int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *config, const char *nombre_modulo) {
 
     const char *ip, *puerto;
     obtener_ip_y_puerto(config, nombre_modulo, &ip, &puerto);
@@ -309,6 +313,7 @@ int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *restrict
     recibir_paquete(socket, &respuesta);
     if (respuesta.operacion != HANDSHAKE_OK)
         log_error(logger, "Handshake: %s respondió con nro. de op_code %i", nombre_modulo, respuesta.operacion);
+    liberar_paquete(&respuesta);
 
     return socket;
 }

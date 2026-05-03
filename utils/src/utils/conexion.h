@@ -110,7 +110,9 @@ void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket)
  * nombre_modulo corresponde al nombre indicado en las claves IP_MODULO y
  * PUERTO_MODULO del archivo config
  */
-int conectar_modulo(op_code tipo_handshake, t_config *config, char *nombre_modulo);
-int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, char *nombre_modulo);
+int conectar_modulo(op_code tipo_handshake, t_config *config, const char *nombre_modulo);
+
+// Igual a conectar_modulo(), pero pudiendo agregar un payload antes de llamar a la función.
+int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, const char *nombre_modulo);
 
 #endif
