@@ -66,6 +66,13 @@ t_proceso *sacar_de_exec(char *cpu_id){
 
 t_proceso *sacar_de_new(void){
     pthread_mutex_lock(&mutex_cola_new);
+    
+    //Agrego validacion para evitar que intente sacar un proceso de una cola vacia, lo cual causaba un error al intentar acceder a un proceso inexistente
+    if (list_is_empty(cola_new)) {
+        pthread_mutex_unlock(&mutex_cola_new);
+        return NULL; // No hay procesos en la cola new
+    }
+    
     t_proceso *p = list_remove(cola_new, 0);
     pthread_mutex_unlock(&mutex_cola_new);
     return p;
