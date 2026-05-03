@@ -8,7 +8,6 @@
 #include <netdb.h>
 #include <arpa/inet.h>
 
-// para los mensajes entre modulos
 typedef enum{
     HANDSHAKE_CPU,
     HANDSHAKE_KS,
@@ -49,11 +48,7 @@ typedef enum{
     OP_LEER_MEMORY_STICK,
 
     MEMORIA_CORRUPTA //debido a que se desconectó un Memory Stick en ejecución
-
-
-    //Lucas: revisar si falta alguna o sacamos alguna
 } op_code;
-
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
 typedef struct {
@@ -66,7 +61,6 @@ void crear_paquete(Paquete *paquete, op_code operacion);
 
 // Libera toda la memoria dinámica del paquete, excepto los datos deserializados
 void liberar_paquete(Paquete *paquete);
-
 
 // Funciones de SERVIDOR
 int iniciar_servidor(const char *puerto);
@@ -101,7 +95,6 @@ bool enviar_buffer(int socket, const Buffer *buffer);
 // liberarse la memoria con destruir_buffer. Retorna false si hubo error.
 bool recibir_buffer(int socket, Buffer *buffer);
 
-
 // Envía un paquete por el socket (con op_code y Buffer). Retorna false si hubo error.
 bool enviar_paquete(int socket, const Paquete *paquete);
 
@@ -118,7 +111,6 @@ void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket)
  * PUERTO_MODULO del archivo config
  */
 int conectar_modulo(op_code tipo_handshake, t_config *config, char *nombre_modulo);
-
 int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, char *nombre_modulo);
 
 #endif

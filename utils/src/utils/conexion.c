@@ -262,7 +262,6 @@ bool recibir_paquete(int socket, Paquete *paquete) {
 }
 
 void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
-
     while(1) {
         recibir_paquete(socket, paquete);
         if (paquete->operacion == operacion_esperada)
@@ -290,7 +289,6 @@ void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char
 }
 
 int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
-
     // Se enviará un paquete con payload vacío
     Paquete paquete;
     crear_paquete(&paquete, tipo_handshake);
@@ -304,9 +302,7 @@ int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *restrict
 
     const char *ip, *puerto;
     obtener_ip_y_puerto(config, nombre_modulo, &ip, &puerto);
-
     int socket = crear_conexion(ip, puerto);
-
     enviar_paquete(socket, paq_handshake);
 
     Paquete respuesta;

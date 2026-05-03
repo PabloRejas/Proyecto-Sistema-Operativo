@@ -12,9 +12,7 @@ typedef struct {
     // Tamaño de la reserva de memoria del stream
     uint32_t size;
 } Buffer;
-
-
-/* Funciones básicas de Buffer */
+//~~~~~~~~~~~~~ Funciones básicas de Buffer ~~~~~~~~~~~~~~~~~~~~~~~~~
 
 
 /* Crea un buffer vacío con offset=0.
@@ -30,8 +28,7 @@ void crear_buffer(Buffer *buffer);
  */
 void destruir_buffer(Buffer *buffer);
 
-
-/* Funciones de lectura/escritura general */
+//~~~~~~~~~~~~~~~~~~~~Funciones de lectura/escritura general ~~~~~~~~~~~~~~~~~~~~~
 
 
 // Agrega un stream de datos al buffer en la posición actual y avanza el offset
@@ -40,9 +37,7 @@ void buffer_agregar(Buffer *buffer, const void *data, uint32_t size);
 // Copia los bytes al puntero *data desde el buffer y avanza el offset.
 void buffer_leer(Buffer *buffer, void *data, uint32_t size);
 
-
-/* Funciones de lectura/escritura para cada tipo de datos */
-
+//~~~~~~~~Funciones de lectura/escritura para cada tipo de datos ~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 // Escribe un string en el buffer y avanza el offset según su longitud.
 void buffer_agregar_string(Buffer *buffer, const char *string);
@@ -52,7 +47,6 @@ void buffer_agregar_string(Buffer *buffer, const char *string);
  * Retorna el string obtenido que debe liberarse con free()
  */
 char *buffer_leer_string(Buffer *buffer);
-
 
 // Escribe un uint32 en el buffer y avanza el offset
 void buffer_agregar_uint32(Buffer *buffer, uint32_t data);

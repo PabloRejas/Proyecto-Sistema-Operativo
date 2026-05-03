@@ -11,7 +11,6 @@ void destruir_buffer(Buffer *buffer) {
     free(buffer->stream);
 }
 
-
 void buffer_agregar(Buffer *restrict buffer, const void *restrict data, uint32_t size) {
     buffer->size += size;
     buffer->stream = realloc(buffer->stream, buffer->size);
@@ -30,7 +29,6 @@ void buffer_leer(Buffer *restrict buffer, void *restrict data, uint32_t size) {
     memcpy(data, buffer->stream + buffer->offset, size);
     buffer->offset += size;
 }
-
 
 void buffer_agregar_string(Buffer *buffer, const char *string) {
     /* Los primeros 32 bits representan el tamaño del string y sirven para que el

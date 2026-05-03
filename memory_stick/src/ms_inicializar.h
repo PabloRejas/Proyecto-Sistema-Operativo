@@ -23,4 +23,4 @@ t_memory_stick_config *inicializar_memory_stick(char* config_path, char* tamanio
 la linea de comandos */
 void ms_iniciar_servidor( t_memory_stick_config* memory_stick);
 
-#endif // MS_INICIALIZAR_H
+#endif 

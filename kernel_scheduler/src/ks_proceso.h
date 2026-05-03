@@ -10,7 +10,7 @@ typedef enum {
     ESTADO_EXEC,
     ESTADO_BLOCKED,
     ESTADO_EXIT,
-    ESTADO_SUSP_READY, s
+    ESTADO_SUSP_READY,
     ESTADO_SUSP_BLOCKED
 } estado_proceso;
 
