@@ -7,7 +7,5 @@ int main(int argc, char* argv[]) {
 
     inicializar_io(argc, argv);
 
-    log_info(logger, "## Conectado a Kernel Scheduler");
-
     return 0;
 }
