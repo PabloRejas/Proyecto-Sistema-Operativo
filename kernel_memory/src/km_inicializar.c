@@ -35,9 +35,8 @@ void inicializar_kernel_memory(void) {
     if(strcmp(enviroment_config, "TEST") == 0) {
         path_base_scripts = '.';
     } else {
-        path_base_scripts = ifstrdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
+        path_base_scripts = strdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
     }
-    path_base_scripts = ifstrdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
 
     log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", segment_max, strategy);
     log_info(logger, "Delays: INSTRUCTION=%d, COMPACTION=%d", instr_delay, compact_delay);
