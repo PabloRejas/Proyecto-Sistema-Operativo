@@ -2,19 +2,13 @@
 #include "km_conexiones.h"
 #include "km_base.h"
 
-mock_crear_proceso(uint32_t pid, char* path) {
-    t_proceso* proceso = crear_proceso(1,"src/proceso_inicial");
-    printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso->pid, proceso->path_instrucciones, list_size(proceso->instrucciones));
-}
+void mock_crear_proceso(uint32_t pid, char* path);
 
 int main(int argc, char *argv[]) {
 
     inicializar_kernel_memory();
     inicializar_estructuras();
 
-    //PRUEBA DE CREACION DEL PROCESO 1 (cuando se termine de usar comentarlo aunque igual no molesta xd, el .txt creo que tampoco) 
-    //t_proceso* proceso1 = crear_proceso(1,"./src/proceso_inicial");
-    //printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso1->pid, proceso1->path_instrucciones, list_size(proceso1->instrucciones));
     mock_crear_proceso(1,"./src/proceso_inicial");
 
     while (1) {
@@ -37,4 +31,12 @@ int main(int argc, char *argv[]) {
     config_destroy(config);
     
     return 0;
+}
+
+//PRUEBA DE CREACION DEL PROCESO 1 
+//(cuando se termine de usar eliminar las llamadas a esta funcion)
+// La extension TXT no es necesaria
+void mock_crear_proceso(uint32_t pid, char* path) {
+    t_proceso* proceso = crear_proceso(1,"src/proceso_inicial");
+    printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso->pid, proceso->path_instrucciones, list_size(proceso->instrucciones));
 }
