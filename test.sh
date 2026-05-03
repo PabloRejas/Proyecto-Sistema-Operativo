@@ -41,14 +41,14 @@ printf "\nCompilación finalizada. Ejecutando...\n\n"
 ejecutar kernel_memory &
 # Luego esperar 1 segundo para "asegurarse" de que el módulo inició correctamente,
 # ya que todos dependen de kernel_memory
-sleep 1
+sleep 0.5
 
 # Y repetir...
 ejecutar kernel_scheduler &
-sleep 1
+sleep 0.5
 
 ejecutar memory_stick 1024 &
-sleep 1
+sleep 0.5
 
 # Se pueden agregar más cpus
 ejecutar cpu 0 &

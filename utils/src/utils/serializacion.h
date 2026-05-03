@@ -14,10 +14,12 @@ typedef struct {
 } Buffer;
 //~~~~~~~~~~~~~ Funciones básicas de Buffer ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-
 /* Crea un buffer vacío con offset=0.
  *
  * Prácticamente es lo mismo que crearlo así: Buffer buffer = {};
+ *
+ * Si no le agregamos nada (con buffer_agregar_***), no hace falta destruirlo
+ * pero se puede hacer igual
  */
 void crear_buffer(Buffer *buffer);
 
