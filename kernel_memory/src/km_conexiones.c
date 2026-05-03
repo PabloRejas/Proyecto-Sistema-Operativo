@@ -1,7 +1,7 @@
 #include "km_base.h"
 
 //guardo el socket del kernel scheduler para poder avisarle luego que se dispone de mas memoria 
-int socket_kernel_scheduler;
+int socket_kernel_scheduler = -1;
 
 void atender_cliente(int socket_descriptor) {
     Paquete handshake;
@@ -13,14 +13,31 @@ void atender_cliente(int socket_descriptor) {
             break;
                             }
         case HANDSHAKE_KS:
-            int socket_kernel_scheduler = socket_descriptor;
+            socket_kernel_scheduler = socket_descriptor;
             log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_kernel_scheduler);
             break;
         case HANDSHAKE_MS:
-            log_info(logger, "Memory Stick Conectado");
+            //recibo la memoria del Memory Stick que se conectò
+            uint32_t tamanio = buffer_leer_uint32(&handshake.payload);
+
+            //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
+            registrar_memory_stick(socket_descriptor, tamanio);
+            
+            if (socket_kernel_scheduler == -1) {
+             log_error(logger, "Scheduler no conectado");
+             return;
+            }
+            //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
+            avisar_tamanio_total(socket_kernel_scheduler);
+
+            log_info(logger, "Memory Stick Conectado de %u bytes Conectada", tamanio);
             break;
         case HANDSHAKE_SWAP:
-            log_info(logger, "SWAP Conectado");
+
+            uint32_t tamanio_bloque = buffer_leer_uint32(&handshake.payload);
+            uint32_t tamanio_swap = buffer_leer_uint32(&handshake.payload);
+
+            log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u y Tamaño total: %u", tamanio_bloque, tamanio_swap);
             break;
 
         default:
@@ -43,16 +60,7 @@ void atender_cliente(int socket_descriptor) {
 
     //Segun la operacion recibida, se llama a la funcion correspondiente
         switch (recibido.operacion) {
-                case OP_RECIBIR_MEMORIA_MEMORY_STICK:
-                //recibo la memoria del Memory Stick que se conectò
-                uint32_t tamanio = buffer_leer_uint32(&recibido.payload);
-
-                //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
-                registrar_memory_stick(socket_descriptor, tamanio);
                 
-                //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
-                avisar_tamanio_total(socket_kernel_scheduler);
-                break;
                 case SOLICITAR_CONTEXTO:
                 //Envio el contexto de ejecucion del proceso solicitado por la CPU
                 enviar_contexto(socket_descriptor, &recibido);
