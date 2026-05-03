@@ -8,7 +8,7 @@ void inicializar_io(int argc, char **argv)
 {
     // Leer argumentos de consola
     if (argc != 3) {
-        fprintf(stderr, "Uso: %s [Archivo Config] [Tipo]\n", *argv);
+        fprintf(stderr, "Uso: %s [Archivo Config] [Tipo]\n", argv[0]);
         exit(EXIT_FAILURE);
     }
 
