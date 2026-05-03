@@ -21,10 +21,10 @@ void inicializar_kernel_memory(int argc, char **argv) {
 
 
 void inicializar_kernel_memory(void) {
-    char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
     config = config_create("configs/kernel_memory.config");
     iniciar_logger("kernel_memory.log", "KMem", config);
-
+    
+    char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
 
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
     uint32_t segment_max = config_get_int_value(config, "SEGMENT_MAX_SIZE");
