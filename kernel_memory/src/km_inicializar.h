@@ -4,5 +4,5 @@
 #include "km_base.h"
 
 void inicializar_kernel_memory(void);
-
+void inicializar_estructuras(void);
 #endif

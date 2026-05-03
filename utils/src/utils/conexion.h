@@ -2,13 +2,12 @@
 #define __CONEXION_H__
 #define CLIENTE_DESCONECTADO ((op_code)-1)
 
-#include "base.h"
+#include "serializacion.h"
 #include <unistd.h>
 #include <sys/socket.h>
 #include <netdb.h>
 #include <arpa/inet.h>
 
-// para los mensajes entre modulos
 typedef enum{
     HANDSHAKE_CPU,
     HANDSHAKE_KS,
@@ -18,8 +17,50 @@ typedef enum{
     HANDSHAKE_SWAP,
     HANDSHAKE_OK,
     MENSAJE,
-    PAQUETE
+    PAQUETE,
+ // ----------------- CHECKPOINT 2 --------------------
+    ENVIAR_PID,
+    DEVOLVER_PID,
+    FIN_QUANTUM,
+
+    SOLICITAR_CONTEXTO,
+    ENVIAR_CONTEXTO,
+    SOLICITAR_INSTRUCCION,
+    ENVIAR_INSTRUCCION,
+
+    CREAR_PROCESO,
+    FINALIZAR_PROCESO,
+
+    SYSCALL_IO,
+    SYSCALL_MUTEX,
+    SYSCALL_EXIT,
+    SYSCALL_MEM,
+    SYSCALL_INIT_PROC,
+
+    IO_FINALIZADA,
+
+    PEDIDO_COMPACTACION,
+    FIN_COMPACTACION,
+    ESPACIO_LIBRE, //KM le envia el espacio total al KS ya que se dispone de mas memoria
+
+    OP_RECIBIR_MEMORIA_MEMORY_STICK,
+    OP_ESCRIBIR_MEMORY_STICK,
+    OP_LEER_MEMORY_STICK,
+
+    MEMORIA_CORRUPTA //debido a que se desconectó un Memory Stick en ejecución
 } op_code;
+
+/* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
+typedef struct {
+    op_code operacion;
+    Buffer payload;
+} Paquete;
+
+// Inicializa con el op_code un paquete vacío
+void crear_paquete(Paquete *paquete, op_code operacion);
+
+// Libera toda la memoria dinámica del paquete, excepto los datos deserializados
+void liberar_paquete(Paquete *paquete);
 
 // Funciones de SERVIDOR
 int iniciar_servidor(const char *puerto);
@@ -35,11 +76,41 @@ void enviar_codigo(int socket_descriptor, op_code codigo_operacion);
 op_code recibir_codigo(int socket_descriptor);
 void liberar_conexion(int socket_descriptor);
 
+/* FUNCIONES PARA ENVIAR Y RECIBIR. ORDENADAS DE MÁS "LOW LEVEL" A "HIGH LEVEL" */
+
+/* Wrapper para send que se asegura de enviar toda la información en una sola
+ * llamada. Retorna false si hubo error. */
+bool enviar_bytes(int socket, const void *bytes, ssize_t cantidad_bytes);
+
+/* Wrapper para recv que se asegura de recibir toda la información en una sola
+ * llamada. Retorna false si hubo error. */
+bool recibir_bytes(int socket, void *bytes, ssize_t cantidad_bytes);
+
+
+// Enviar por el socket todo el contenido que fue serializado en el buffer.
+// Retorna false si hubo error.
+bool enviar_buffer(int socket, const Buffer *buffer);
+
+// Crear un nuevo buffer y copiar en él los datos recibidos por el socket. Debe
+// liberarse la memoria con destruir_buffer. Retorna false si hubo error.
+bool recibir_buffer(int socket, Buffer *buffer);
+
+// Envía un paquete por el socket (con op_code y Buffer). Retorna false si hubo error.
+bool enviar_paquete(int socket, const Paquete *paquete);
+
+// Recibe un paquete por el socket (con op_code y Buffer). Retorna false si hubo error.
+bool recibir_paquete(int socket, Paquete *paquete);
+
+// Espera a recibir un paquete con cierto op_code y descarta todos los demás.
+void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket);
+
+
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.
  *
  * nombre_modulo corresponde al nombre indicado en las claves IP_MODULO y
  * PUERTO_MODULO del archivo config
  */
 int conectar_modulo(op_code tipo_handshake, t_config *config, char *nombre_modulo);
+int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, char *nombre_modulo);
 
 #endif

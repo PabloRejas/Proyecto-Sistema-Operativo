@@ -20,6 +20,10 @@ void iniciar_logger(char *log_file, char *log_name, t_config *config) {
     }
 }
 
+void log_perror(const char *donde, const char *llamada) {
+    log_error(logger, "%s: %s: %s", donde, llamada, strerror(errno));
+}
+
 void crear_directorio(const char *nombre) {
     struct stat st = {0};
 

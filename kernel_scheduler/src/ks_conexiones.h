@@ -7,4 +7,6 @@ int conectar_kernel_memory(void);
 void atender_cliente(int socket_descriptor);
 void* thread_atender_cliente(void *arg);
 
+void iniciar_servidor_kernel_scheduler(void);
+
 #endif

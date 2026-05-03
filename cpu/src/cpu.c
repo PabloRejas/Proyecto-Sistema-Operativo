@@ -1,0 +1,121 @@
+#include "cpu.h"
+#include "set_instrucciones.h"
+
+CPU cpu = {};
+
+void inicializar_cpu(int argc, char **argv) {
+    // Leer argumentos de consola
+    if (argc != 3) {
+        fprintf(stderr, "Uso: %s [Archivo Config] [Identificador]\n", *argv);
+        exit(EXIT_FAILURE);
+    }
+    cpu.config = iniciar_config(argv[1]);
+    cpu.identificador = strtoul(argv[2], NULL, 10);
+
+    // Definir los nombres de los archivos de logs
+    const char *log_dir = "logs";
+    char log_file[128], log_name[128];
+    snprintf(log_file, sizeof(log_file), "%s/cpu%u.log", log_dir, cpu.identificador);
+    snprintf(log_name, sizeof(log_name), "cpu%u", cpu.identificador);
+
+    // Para organizar los múltiples archivos log de CPU en un único directorio
+    crear_directorio(log_dir);
+    iniciar_logger(log_file, log_name, cpu.config);
+}
+
+uint32_t recibir_pid() {
+    Paquete paquete;
+    esperar_paquete(&paquete, ENVIAR_PID, cpu.socket_kernel_scheduler);
+    uint32_t pid = buffer_leer_uint32(&paquete.payload);
+    liberar_paquete(&paquete);
+    return pid;
+}
+
+void solicitar_contexto() {
+    Paquete paquete;
+    log_trace(logger, "Solicitando contexto...");
+
+    // Solicitar el contexto asociado al PID...
+    crear_paquete(&paquete, SOLICITAR_CONTEXTO);
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+
+    // ...y esperar la respuesta
+    esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_memory);
+
+    // Deserializar el contexto de ejecución
+    buffer_leer_registros(&paquete.payload, &cpu.registros);
+    liberar_paquete(&paquete);
+    log_trace(logger, "Contexto recibido");
+}
+
+char *cpu_fetch() {
+    log_info(logger, "## PID: %u - FETCH - Program Counter: %u", cpu.pid, cpu.registros.pc);
+
+    Paquete paquete;
+
+    crear_paquete(&paquete, SOLICITAR_INSTRUCCION);
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
+    buffer_agregar_uint32(&paquete.payload, cpu.registros.pc);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+
+    esperar_paquete(&paquete, ENVIAR_INSTRUCCION, cpu.socket_kernel_memory);
+    char *instruccion = buffer_leer_string(&paquete.payload);
+    liberar_paquete(&paquete);
+
+    return instruccion;
+}
+
+// Genera un string para loggear la instrucción que se va a ejecutar, y la loggea
+static void log_instruccion(char *const *tokens) {
+    char mensaje_log[512];
+    snprintf(mensaje_log, sizeof(mensaje_log),
+            "## PID: %u - Ejecutando: %s", cpu.pid, tokens[0]
+            );
+
+    for (tokens++; *tokens != NULL; tokens++) {
+        strncat(mensaje_log, " - ", sizeof(mensaje_log)-1);
+        strncat(mensaje_log, *tokens, sizeof(mensaje_log)-1);
+    }
+    log_info(logger, "%s", mensaje_log);
+}
+
+// Decode: buscar una instrucción dentro del set que coincida
+static FuncionInstruccion buscar_instruccion(const char *mnemonico) {
+
+    // Búsqueda secuencial
+    for(unsigned i = 0; i < cantidad_instrucciones; i++)
+        if (!strcmp(mnemonico, tabla_instrucciones[i].mnemonico))
+            return tabla_instrucciones[i].funcion;
+
+    return NULL;
+}
+
+void cpu_decode_execute(char *instruccion_completa) {
+    // Separo el string en tokens
+    char **tokens = string_split(instruccion_completa, " ");
+    // tokens[0]:             opcode
+    // tokens[1 en adelante]: operandos
+
+    // Decode
+    FuncionInstruccion funcion = buscar_instruccion(tokens[0]);
+    if (funcion) {
+        // Execute
+        log_instruccion(tokens);
+        funcion(tokens+1);
+    } else
+        log_warning(logger, "Instruccion no reconocida: %s", tokens[0]);
+
+    string_array_destroy(tokens);
+    cpu.registros.pc++;
+}
+
+void enviar_contexto() {
+    Paquete paquete = { .operacion = ENVIAR_CONTEXTO };
+    buffer_agregar_uint32(&paquete.payload, cpu.pid);
+    buffer_agregar_registros(&paquete.payload, &cpu.registros);
+    enviar_paquete(cpu.socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+}

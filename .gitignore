@@ -65,3 +65,6 @@ compile_flags.txt
 
 # Dev Container (Configuracion personal)
 .devcontainer/
+
+# Archivo molesto del Windows
+desktop.ini

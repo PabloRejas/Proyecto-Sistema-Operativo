@@ -1,4 +1,4 @@
-#include "conexion.h"
+ #include "conexion.h"
 
 /*
  * Manejo de errores genérico para las conexiones
@@ -99,16 +99,16 @@ int crear_conexion(const char *ip, const char *puerto) {
 // necesario para enviar/recibir op_codes entre modulos
 
 void enviar_codigo(int socket_descriptor, op_code codigo_operacion) {
-    int codigo_como_entero = (int)codigo_operacion;
-    send(socket_descriptor, &codigo_como_entero, sizeof(int), 0);
+    Paquete paq = { .operacion = codigo_operacion };
+    enviar_paquete(socket_descriptor, &paq);
 }
 
 op_code recibir_codigo(int socket_descriptor) {
-    int codigo_operacion;
-    if (recv(socket_descriptor, &codigo_operacion,
-        sizeof(int), MSG_WAITALL) <= 0)
-        return -1;
-    return (op_code)codigo_operacion;
+    Paquete paq;
+    bool ok = recibir_paquete(socket_descriptor, &paq);
+    if (!ok)
+        paq.operacion = CLIENTE_DESCONECTADO;
+    return paq.operacion;
 }
 
 void enviar_handshake(int socket_descriptor, op_code quien_soy) {
@@ -124,32 +124,191 @@ void liberar_conexion(int socket_descriptor) {
 }
 
 
-int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+bool enviar_bytes(int socket, const void *buf, ssize_t size) {
+    const uint8_t *puntero_bytes = buf;
+    ssize_t bytes_por_enviar = size;
+    ssize_t bytes_enviados;
 
-    char ip_key[256] = "IP_";
-    char puerto_key[256] = "PUERTO_";
+    while (1) {
+        // Casi siempre (pero NO siempre) se enviarán tantos bytes como pidamos.
+        // Por eso hay que verificar
+        bytes_enviados = send(socket, puntero_bytes, bytes_por_enviar, 0);
 
-    // Concatenar el nombre del módulo al final
-    strncat(ip_key, nombre_modulo, sizeof(ip_key)-1);
-    strncat(puerto_key, nombre_modulo, sizeof(ip_key)-1);
+        if (bytes_enviados == -1) {
+            log_perror(__FUNCTION__, "send");
+            return false;
+        }
+        if (bytes_enviados == 0)
+            // El receptor pudo haberse desconectado
+            return false;
 
-    const char *ip = config_get_string_value(config, ip_key);
-    const char *puerto = config_get_string_value(config, puerto_key);
+        if (bytes_enviados >= bytes_por_enviar)
+            return true;
 
-    int socket = crear_conexion(ip, puerto);
+        bytes_por_enviar -= bytes_enviados;
+        puntero_bytes += bytes_enviados;
+    }
+}
 
-    enviar_handshake(socket, tipo_handshake);
+bool recibir_bytes(int socket, void *buf, ssize_t size) {
+    uint8_t *puntero_bytes = buf;
+    ssize_t bytes_recibidos;
+    ssize_t bytes_por_recibir = size;
 
-    op_code respuesta = recibir_handshake(socket);
-    if (respuesta != HANDSHAKE_OK) {
-        log_error(logger, "El handshake falló. opcode de respuesta numérica: %i", respuesta);
-        exit(EXIT_FAILURE);
+    if (size == 0) {
+        // parece que intentar recibir 0 bytes bloquea al proceso indefinidamente
+        log_warning(logger, "se intentó recibir 0 bytes por un socket :/");
+        return true;
     }
 
-    return socket;
+    while (1) {
+        // Casi siempre (pero NO siempre) se recibirán tantos bytes como pidamos.
+        // Por eso hay que verificar
+        bytes_recibidos = recv(socket, puntero_bytes, bytes_por_recibir, MSG_WAITALL);
+        if (bytes_recibidos == -1) {
+            log_perror(__FUNCTION__, "recv");
+            return false;
+        }
+        if (bytes_recibidos == 0)
+            // El emisor pudo haberse desconectado
+            return false;
+
+        if (bytes_recibidos >= bytes_por_recibir)
+            return true;
+
+        bytes_por_recibir -= bytes_recibidos;
+        puntero_bytes += bytes_recibidos;
+    }
+}
+
+bool enviar_buffer(int socket, const Buffer *buffer) {
+
+    bool ok = enviar_bytes(socket, &buffer->size, sizeof(buffer->size));
+    if (!ok)
+        return false;
+
+    ok = enviar_bytes(socket, buffer->stream, buffer->size);
+    if (!ok)
+        return false;
+
+    return true;
+}
+
+bool recibir_buffer(int socket, Buffer *buffer) {
+
+    // No sé el tamaño del stream, voy a pedirlo primero
+    bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
+    if (!ok)
+        return false;
+
+    buffer->offset = 0;
+    if (buffer->size == 0) {
+        // No queremos bloquear a recv
+        buffer->stream = NULL;
+        return true;
+    }
+
+    // Ahora sí sé el tamaño y puedo crear el buffer
+    buffer->stream = malloc(buffer->size);
+    if (!buffer->stream) {
+        log_perror(__FUNCTION__, "malloc");
+        abort();
+    }
+    // TODO: y si uso un realloc? me podría ahorrar unos free() tal vez :o
+    // (pero hay que acordarse de inicializar buffer->stream en NULL)
+
+    // Por fin puedo recibir el stream del buffer! :D
+    ok = recibir_bytes(socket, buffer->stream, buffer->size);
+    if (!ok)
+        return false;
+
+    return true;
 }
 
 
-// ---------------- Funciones de paquete (pendiente)
-//LUCAS: se van agregar funciones para enviar multiples datos juntos como un paquete (aunque eso es del Chenkpoint 2)
-// Ahi es donde tenemos que aplicar lo de serializacion xd
+// ---------------- Funciones de paquete ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+void crear_paquete(Paquete *paquete, op_code operacion) {
+    paquete->operacion = operacion;
+    crear_buffer(&paquete->payload);
+}
+
+void liberar_paquete(Paquete *paquete) {
+    destruir_buffer(&paquete->payload);
+}
+
+bool enviar_paquete(int socket, const Paquete *paquete) {
+
+    bool ok = enviar_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
+    if (!ok)
+        return false;
+
+    ok = enviar_buffer(socket, &paquete->payload);
+    if (!ok)
+        return false;
+
+    return true;
+}
+
+bool recibir_paquete(int socket, Paquete *paquete) {
+    bool ok = recibir_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
+    if (!ok)
+        return false;
+
+    ok = recibir_buffer(socket, &paquete->payload);
+    if (!ok)
+        return false;
+
+    return true;
+}
+
+void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
+    while(1) {
+        recibir_paquete(socket, paquete);
+        if (paquete->operacion == operacion_esperada)
+            break;
+        // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o
+        destruir_buffer(&paquete->payload);
+
+        log_warning(logger, "op_code inesperado: %i. Ignorando paquete", paquete->operacion);
+    }
+}
+
+void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, const char **ip, const char **puerto) {
+    char ip_key[256] = "IP_";
+    char puerto_key[256] = "PUERTO_";
+
+    // Asumo que nunca se va a dar un Buffer Overflow acá (pero por las dudas pongo el assert)
+    assert(strlen(nombre_modulo) <= sizeof(puerto_key)-strlen(puerto_key)-1);
+
+    // Concatenar el nombre del módulo al final
+    strncat(ip_key, nombre_modulo, sizeof(ip_key)-1);
+    strncat(puerto_key, nombre_modulo, sizeof(puerto_key)-1);
+
+    *ip = config_get_string_value(config, ip_key);
+    *puerto = config_get_string_value(config, puerto_key);
+}
+
+int conectar_modulo(op_code tipo_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+    // Se enviará un paquete con payload vacío
+    Paquete paquete;
+    crear_paquete(&paquete, tipo_handshake);
+
+    int socket = conectar_modulo_con_paquete(&paquete, config, nombre_modulo);
+
+    liberar_paquete(&paquete);
+    return socket;
+}
+int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *restrict config, char *restrict nombre_modulo) {
+
+    const char *ip, *puerto;
+    obtener_ip_y_puerto(config, nombre_modulo, &ip, &puerto);
+    int socket = crear_conexion(ip, puerto);
+    enviar_paquete(socket, paq_handshake);
+
+    Paquete respuesta;
+    recibir_paquete(socket, &respuesta);
+    if (respuesta.operacion != HANDSHAKE_OK)
+        log_error(logger, "Handshake: %s respondió con nro. de op_code %i", nombre_modulo, respuesta.operacion);
+
+    return socket;
+}
