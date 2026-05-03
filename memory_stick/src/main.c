@@ -26,13 +26,15 @@ int main(int argc, char* argv[]) {
     ms_iniciar_servidor(memory_stick);
     
     // Implemento la conexion contra el servidor Kernel Memory
-    memory_stick->socket_cliente = conectar_modulo(HANDSHAKE_MS,config, "KERNEL_MEMORY");
-
+    Paquete paquete;
+    crear_paquete(&paquete,HANDSHAKE_MS);
+    buffer_agregar_uint32(&paquete.payload, memory_stick->tamanio_stick);
+    memory_stick->socket_cliente = conectar_modulo_con_paquete(&paquete,config,"KERNEL_MEMORY");
+    
     log_info(logger, "## Conectado a Kernel Memory");
 
     
-    //le envio el tamaño a Kernel Memory para luego registrar en su lista de memory sticks conectados este memory stick y pueda usarlo despues para escribir y leer memoria
-    enviar_tamanio_memory_stick(memory_stick->socket_cliente, memory_stick->tamanio_stick);
+    
 
     //     | | no entiendo bien porque usar esta funcion en contra de la de conectar modulo ya que la veo repetitiva y mas fragmentada, solo es cliente de KM
     //     v v
