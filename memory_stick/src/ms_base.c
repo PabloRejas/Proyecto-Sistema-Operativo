@@ -20,7 +20,7 @@ void enviar_tamanio_memory_stick(int socket, uint32_t tamanio) {
 void operacion_escribir(int socket, Paquete *paquete) {
     log_warning(logger, "operacion_escribir en memory_stick no está implementado");
     return;
-
+    //va tirar Wunused ya que aun no esta implementado
     uint32_t direccion = buffer_leer_uint32(&paquete->payload);
     uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
 

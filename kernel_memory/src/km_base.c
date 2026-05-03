@@ -226,7 +226,7 @@ uint32_t memoria_total_libre() {
     uint32_t total = 0;
 
     for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
-        t_hueco* hueco = list_get(t_hueco_de_memorias, i);
+        t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
         total += hueco->tamanio;
     }
     return total;
