@@ -2,14 +2,20 @@
 #include "km_conexiones.h"
 #include "km_base.h"
 
+mock_crear_proceso(uint32_t pid, char* path) {
+    t_proceso* proceso = crear_proceso(1,"src/proceso_inicial");
+    printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso->pid, proceso->path_instrucciones, list_size(proceso->instrucciones));
+}
+
 int main(int argc, char *argv[]) {
 
     inicializar_kernel_memory();
     inicializar_estructuras();
 
     //PRUEBA DE CREACION DEL PROCESO 1 (cuando se termine de usar comentarlo aunque igual no molesta xd, el .txt creo que tampoco) 
-    //t_proceso* proceso1 = crear_proceso(1,"./src/proceso1.txt");
+    //t_proceso* proceso1 = crear_proceso(1,"./src/proceso_inicial");
     //printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso1->pid, proceso1->path_instrucciones, list_size(proceso1->instrucciones));
+    mock_crear_proceso(1,"./src/proceso_inicial");
 
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor);
