@@ -1,10 +1,44 @@
  #include "io.h"
 
 void io_stdin(Paquete *paquete){
-    //Logs obligatorios
-    //Inicio de IO: “## PID: <PID> - Inicio de IO”
-    //Fin de IO: “## PID: <PID> - Fin de IO”
-    //Solo para STDIN: “## PID: <PID> - Ingrese <CANTIDAD A LEER> caracteres:”
+    //Leer PID del buffer
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+
+    //Leer cantidad a leer del buffer
+    uint32_t cantidad = buffer_leer_uint32(&paquete->payload);
+
+    // Loggear inicio de IO
+    log_trace(logger, "## PID: %d - Inicio de IO", pid);
+
+    //Loggear solicitud de input
+    log_trace(logger, "## PID: %d - Ingrese %d caracteres:", pid, cantidad);
+
+    //Leer input del usuario
+    char *input = malloc(cantidad + 1);
+    fgets(input, cantidad + 1, stdin);
+
+    //validaciones del input
+    if (input[strlen(input) - 1] == '\n') {
+        input[strlen(input) - 1] = '\0';
+    }
+    if (strlen(input) > cantidad) {
+        input[cantidad] = '\0';
+    }
+    if (strlen(input) < cantidad) {
+        memset(input + strlen(input), '\0', cantidad - strlen(input));
+    }
+
+    //loggear fin de IO
+    log_trace(logger, "## PID: %d - Fin de IO", pid);
+
+    //Enviar respuesta al KS con IO_FINALIZADA, incluyendo el input del usuario
+    Paquete resultado_io;
+    crear_paquete(&resultado_io, IO_FINALIZADA);
+    buffer_agregar(&resultado_io.payload, &pid, sizeof(uint32_t));
+    buffer_agregar(&resultado_io.payload, input, cantidad);
+    enviar_paquete(socket_kernel_scheduler, &resultado_io);
+    liberar_paquete(&resultado_io);
+    free(input);
 
     return;
 }
