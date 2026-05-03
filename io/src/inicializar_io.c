@@ -1,29 +1,24 @@
 #include "inicializar_io.h"
 
-t_config* io_config; 
-char* config_path_io;
+t_config* io_config;
+int socket_kernel_scheduler;
 char* tipo_io;
 
-void inicializar_io()
+void inicializar_io(int argc, char **argv)
 {
-    inicializar_logs();
-    inicializar_config();
-}
+    // Leer argumentos de consola
+    if (argc != 3) {
+        fprintf(stderr, "Uso: %s [Archivo Config] [Tipo]\n", *argv);
+        exit(EXIT_FAILURE);
+    }
 
-void inicializar_logs()
-{
-    // No implementado
-}
+    // Inicializar configuracion (Utils/base.c)
+    io_config = iniciar_config(argv[1]);
 
-void inicializar_config()
-{
-    io_config = config_create(config_path_io);
-    
-    char* LOG_LEVEL = config_get_string_value(io_config, "LOG_LEVEL");
-    char* IP_KERNEL_SCHEDULER = config_get_string_value(io_config, "IP_KERNEL_SCHEDULER");
-    char* PUERTO_KERNEL_SCHEDULER = config_get_string_value(io_config, "PUERTO_KERNEL_SCHEDULER");
+    // Inicializar logger (Utils/base.c)
+    iniciar_logger("io.log", "IO", io_config);
 
-    printf("LOG_LEVEL: %s\n", LOG_LEVEL);
-    printf("IP_KERNEL_SCHEDULER: %s\n", IP_KERNEL_SCHEDULER);
-    printf("PUERTO_KERNEL_SCHEDULER: %s\n", PUERTO_KERNEL_SCHEDULER);
+    tipo_io = argv[2];
+    socket_kernel_scheduler = conectar_modulo(HANDSHAKE_IO, io_config, "KERNEL_SCHEDULER");
+    log_info(logger, "## Conectado a Kernel Scheduler");
 }
