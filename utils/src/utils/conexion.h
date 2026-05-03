@@ -47,7 +47,10 @@ typedef enum{
     OP_ESCRIBIR_MEMORY_STICK,
     OP_LEER_MEMORY_STICK,
 
-    MEMORIA_CORRUPTA //debido a que se desconectó un Memory Stick en ejecución
+    MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución
+    IO_STDIN,
+    IO_STDOUT,
+    IO_SLEEP
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
