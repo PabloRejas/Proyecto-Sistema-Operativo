@@ -25,12 +25,13 @@ void atender_cliente(int socket_descriptor) {
             
             if (socket_kernel_scheduler == -1) {
              log_error(logger, "Scheduler no conectado");
-             return;
+            return;
             }
             //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
-            avisar_tamanio_total(socket_kernel_scheduler);
+            //avisar_tamanio_total(socket_kernel_scheduler);
 
             log_info(logger, "Memory Stick Conectado de %u bytes Conectada", tamanio);
+        
             break;
         case HANDSHAKE_SWAP:
 
@@ -47,7 +48,7 @@ void atender_cliente(int socket_descriptor) {
             return;
     }
     liberar_paquete(&handshake);
-    enviar_handshake(socket_descriptor, HANDSHAKE_OK);
+    enviar_handshake(socket_descriptor,HANDSHAKE_OK);
 
     while (1) {
         Paquete recibido;

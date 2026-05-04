@@ -8,9 +8,9 @@ int main(int argc, char *argv[]) {
     inicializar_estructuras();
 
     //PRUEBA DE CREACION DEL PROCESO 1 (cuando se termine de usar comentarlo aunque igual no molesta xd, el .txt creo que tampoco) 
-    t_proceso* proceso1 = crear_proceso(1,"./src/proceso1.txt");
+   /* t_proceso* proceso1 = crear_proceso(1,"./src/proceso1.txt");
     printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso1->pid, proceso1->path_instrucciones, list_size(proceso1->instrucciones));
-
+    */
     while (1) {
         int socket_cliente = esperar_cliente(socket_servidor);
         if (socket_cliente == -1) continue;

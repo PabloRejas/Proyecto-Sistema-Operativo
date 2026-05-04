@@ -283,6 +283,6 @@ void destruir_memory_stick(void* stick) {
     t_memory_stick* memory_stick = (t_memory_stick*) stick;
 
     //libera la memoria asignada al Memory Stick
-    free(memory_stick->memoria);
+    free(memory_stick->memoria_asignada);
     free(memory_stick);
 }

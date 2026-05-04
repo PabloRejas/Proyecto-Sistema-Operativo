@@ -13,6 +13,7 @@ extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada pr
 extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
+
 //estructuras del Kernel Memory 
 extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
 
@@ -22,9 +23,9 @@ typedef struct {
 }t_hueco_de_memoria;
 
 typedef struct {
-    int socket; //el ID del Memory Stick
+    int socket; 
     uint32_t tamanio; 
-    void* memoria;  //puntero a la memoria asignada (se puede poner un nombre mas representativo)
+    void* memoria_asignada; 
     uint32_t base_global; // el inicio del espacio global
 }t_memory_stick;
 
