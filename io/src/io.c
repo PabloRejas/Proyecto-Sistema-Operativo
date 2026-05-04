@@ -1,4 +1,12 @@
- #include "io.h"
+#include "io.h"
+
+static void contestar_finalizacion_io(void) {
+    Paquete resultado_io;
+    crear_paquete(&resultado_io, IO_FINALIZADA);
+    enviar_paquete(socket_kernel_scheduler, &resultado_io);
+    liberar_paquete(&resultado_io);
+    return;
+}
 
 void io_stdin(Paquete *paquete){
     //Leer PID del buffer
@@ -43,11 +51,26 @@ void io_stdin(Paquete *paquete){
     return;
 }
 void io_stdout(Paquete *paquete){
-    //Logs obligatorios
-    //Inicio de IO: “## PID: <PID> - Inicio de IO”
-    //Fin de IO: “## PID: <PID> - Fin de IO”
-    //Solo para STDOUT: “## PID: <PID> - <CONTENIDO A IMPRIMIR>”
+    // Leer PID del buffer
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
 
+    // Leer cadena a imprimir del buffer
+    char *cadena = buffer_leer_string(&paquete->payload);
+
+    // Loggear inicio de IO
+    log_trace(logger, "## PID: %d - Inicio de IO", pid);
+
+    // Imprimir cadena por pantalla
+    printf("%s", cadena);
+
+    // Loggear contenido a imprimir
+    log_trace(logger, "## PID: %d - Contenido a imprimir: %s", pid, cadena);
+
+    // Loggear fin de IO
+    log_trace(logger, "## PID: %d - Fin de IO", pid);
+
+    // Enviar respuesta al KS con IO_FINALIZADA
+    contestar_finalizacion_io();
     return;
 }
 void io_sleep(Paquete *paquete){
@@ -72,13 +95,5 @@ void io_sleep(Paquete *paquete){
     //Enviar respuesta al KS con IO_FINALIZADA
     contestar_finalizacion_io();
 
-    return;
-}
-
-static void contestar_finalizacion_io() {
-    Paquete resultado_io;
-    crear_paquete(&resultado_io, IO_FINALIZADA);
-    enviar_paquete(socket_kernel_scheduler, &resultado_io);
-    liberar_paquete(&resultado_io);
     return;
 }
