@@ -28,7 +28,7 @@ void atender_cliente(int socket_descriptor) {
             return;
             }
             //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
-            //avisar_tamanio_total(socket_kernel_scheduler);
+            avisar_tamanio_total(socket_kernel_scheduler);
 
             log_info(logger, "Memory Stick Conectado de %u bytes Conectada", tamanio);
         
