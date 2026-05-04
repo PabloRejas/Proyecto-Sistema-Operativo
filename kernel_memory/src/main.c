@@ -44,6 +44,6 @@ printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso1->pid, pro
 //(cuando se termine de usar eliminar las llamadas a esta funcion)
 // La extension TXT no es necesaria
 void mock_crear_proceso(uint32_t pid, char* path) {
-    t_proceso* proceso = crear_proceso(1,"src/proceso_inicial");
+    t_proceso* proceso = crear_proceso(1,"src/proceso1");
     printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso->pid, proceso->path_instrucciones, list_size(proceso->instrucciones));
 }
