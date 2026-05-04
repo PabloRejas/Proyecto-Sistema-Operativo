@@ -33,6 +33,13 @@ int main(int argc, char *argv[]) {
     return 0;
 }
 
+
+//Dejo aca abajo comentado lo que habia antes de esta funcion.
+//PRUEBA DE CREACION DEL PROCESO 1 (cuando se termine de usar comentarlo aunque igual no molesta xd, el .txt creo que tampoco) 
+/* t_proceso* proceso1 = crear_proceso(1,"./src/proceso1.txt");
+printf("Proceso creado: PID=%d, Path=%s, Instrucciones=%d\n", proceso1->pid, proceso1->path_instrucciones, list_size(proceso1->instrucciones));
+*/
+
 //PRUEBA DE CREACION DEL PROCESO 1 
 //(cuando se termine de usar eliminar las llamadas a esta funcion)
 // La extension TXT no es necesaria

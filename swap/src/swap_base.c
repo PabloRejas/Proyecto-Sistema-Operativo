@@ -1,0 +1,60 @@
+#include "swap_base.h"
+
+uint32_t tamanio_total;
+uint32_t tamanio_bloque;
+
+
+
+void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
+    //calculo la cantidad total de bloques disponibles en el swap
+    uint32_t max_bloques = tamanio_total / tamanio_bloque;
+
+    if (bloque >= max_bloques) {
+        log_error(logger, "Bloque fuera de rango: %u", bloque);
+        return;
+    }  
+    
+    uint32_t offset = bloque * tamanio_bloque;
+    
+    //me posiciono en el offset desde el inicio
+    if (fseek(archivo, offset, SEEK_SET) != 0) {
+        log_error(logger, "Error en fseek");
+        return;
+    }
+     //escribo 
+    if (fwrite(info, tamanio_bloque, 1, archivo) != 1) {
+        log_error(logger, "Error escribiendo bloque %u", bloque);
+        return;
+    }
+
+    fflush(archivo);
+
+    log_info(logger, "## Escritura del bloque: %u", bloque);
+}
+
+
+
+void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
+
+    uint32_t max_bloques = tamanio_total / tamanio_bloque;
+
+    if (bloque >= max_bloques) {
+        log_error(logger, "Bloque fuera de rango: %u", bloque);
+        return;
+    }
+    //el offset es la posicion inicial del bloque dentro del archivo 
+    uint32_t offset = bloque * tamanio_bloque;
+    
+    //me posiciono en el offset desde el inicio
+    if (fseek(archivo, offset, SEEK_SET) != 0) {
+        log_error(logger, "Error en fseek");
+        return;
+    }
+    //leo el tamaño del bloque y lo guardo en el buffer
+    if (fread(infoLeida, tamanio_bloque, 1, archivo) != 1) {
+        log_error(logger, "Error leyendo bloque %u", bloque);
+        return;
+    }
+
+    log_info(logger, "## Lectura del bloque: %u", bloque);
+}
