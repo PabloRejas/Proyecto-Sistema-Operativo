@@ -12,16 +12,22 @@ pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_blocked;
 pthread_mutex_t mutex_exec;
 
+t_list *cpus_conectadas = NULL;
+pthread_mutex_t mutex_cpus_conectadas;
+
+
 void inicializar_colas(void){
     cola_new = list_create();
     cola_ready = list_create();
     cola_blocked = list_create();
     procesos_en_exec = dictionary_create();
+    cpus_conectadas = list_create();
 
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_ready, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
+    pthread_mutex_init(&mutex_cpus_conectadas, NULL);
 }
 // lucas: la logica que uso es darle acceso a un hilo, que haga lo te deba de hacer, y despues sacarle el permiso para que otro hilo tenga acceso
 void agregar_a_new(t_proceso *proceso){
@@ -76,6 +82,48 @@ t_proceso *sacar_de_new(void){
     t_proceso *p = list_remove(cola_new, 0);
     pthread_mutex_unlock(&mutex_cola_new);
     return p;
+}
+
+/*lucas(8/5): la llama atender_cliente cuando una CPU manda HANDSHAKE_CPU, desde aca el planificador la "ve"
+sin esto la CPU se conecta pero el KS ni se entera de que existe xd*/
+void registrar_cpu(int id_cpu, int socket_datos){
+    pthread_mutex_lock(&mutex_cpus_conectadas); //lucas(8/5): tomamos el locl antes de tocar la lista, sino es race condition feo
+    t_cpu_info *info = malloc(sizeof(t_cpu_info));
+    if(info == NULL){ //por las dudas, si malloc falla no explotamos xd
+        log_error(logger, "registrar_cpu: malloc fallo");
+        pthread_mutex_unlock(&mutex_cpus_conectadas);
+        return;
+    }
+    info->id_cpu = id_cpu;
+    info->socket_datos = socket_datos;
+    info->socket_interrupcion = -1;
+    list_add(cpus_conectadas, info);//guardamos el pntero
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
+
+/*lucas(8/5): buscamos una cpu por su id, la usamos cuando tebemos el id_cpu pero necesitamos el socket o el struct entero
+por ejm: cuando llega un FIN_QUANTUM y queremos avisarke a esa CPU especifica*/
+t_cpu_info *cpu_info_por_id(int id_cpu){
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    t_cpu_info *resultado = NULL;
+    for(int i = 0; i < list_size(cpus_conectadas); i++){ //creo que se puede mejorar xd
+        t_cpu_info *info = list_get(cpus_conectadas, i);
+        if(info->id_cpu == id_cpu){resultado = info; break;} //lucas(8/5): la encontramos, cortamos la busqueda
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+    return resultado;
+}
+
+
+bool cpu_esta_libre(int id_cpu){
+    /*lucas(8/5): string_itoa es una commons, agarra un int y devuelve un char* mallocado (si es que se dice asi)
+    la usamos porque procesos_en_exec es una t_dictionary y commons solo acepta strings como key */
+    char *clave = string_itoa(id_cpu);
+    pthread_mutex_lock(&mutex_exec);   
+    bool libre = !dictionary_has_key(procesos_en_exec, clave); //lucas: si no esta en exec, entocnes esta libre
+    pthread_mutex_unlock(&mutex_exec);
+    free(clave);  //lucas(8/5): ojoo string_itoa hace malloc, hay que liberar sino leak xd                   
+    return libre;
 }
 
 void destruir_colas(void){

@@ -1,5 +1,6 @@
 #include "ks_base.h"
 #include "ks_conexiones.h"
+#include "ks_colas.h"
 
 // ---------------------- CONECTAR A KM COMO CLIENTE -----------------------
 int conectar_kernel_memory(void){
@@ -40,16 +41,19 @@ void iniciar_servidor_kernel_scheduler(void){
         pthread_detach(hilo_atencion);
     }
 }
-// --------- ATENDER CLIENTE COMO SERVIDOR ------------------------------------------------
+// =============== ATENDER CLIENTE COMO SERVIDOR -======================================================
 void atender_cliente(int socket_descriptor){
     Paquete handshake;
     recibir_paquete(socket_descriptor, &handshake);
 
     switch (handshake.operacion){
-    case HANDSHAKE_CPU:
+  //~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~ la CPU acisa al identificarse ~~~~~~~~~~~~~~~~
+    case HANDSHAKE_CPU:{
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
         log_info(logger, "## CPU %d Conectada", id_cpu);
+        registrar_cpu(id_cpu, socket_descriptor); //lucas(8/5): sin esto la CPU se conecta pero el planificador nunca le manda nada
         break;
+    }
     case HANDSHAKE_IO:
         log_info(logger, "IO Conectada");
         break;

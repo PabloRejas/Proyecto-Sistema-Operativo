@@ -46,8 +46,6 @@ void planificar_largo_plazo(void) {
 }
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~ P. CORTO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-/*
-[AUN EN DESARROLLO] lucas: despues lo continuo bien
 
 //decide que proceso ejecutar segun el algorimo
 t_proceso *elegir_siguiente_de_ready(void) {
@@ -58,36 +56,35 @@ t_proceso *elegir_siguiente_de_ready(void) {
 
     return NULL; 
 }
-*/
 
+//lucas(8/5): recorre TODAS las CPUs conectadas, asu tenemos multi-CPU sin nada raro xd
 void planificar_corto_plazo(void) {
-
-    /* [AUN EN DESARROLLO] lucas: me ire a dormir que ya es muy tarde veo si lo continuo el Jueves
-
-
     if (!cpus_conectadas || list_is_empty(cpus_conectadas)) return; //si no hay CPUs no hay nada que hacer, ni modo
 
-    for (int i = 0; i < list_size(cpus_conectadas); i++) {
+    for (int i = 0; i < list_size(cpus_conectadas); i++) { //lucas(8/5): iteramos cada CPU conectada y vemos si alguna esya libre
         t_cpu_info *cpu = list_get(cpus_conectadas, i);
 
         //convertimos el cpu_id a string porque el dictionary de commons usa strings como key
-        char clave_cpu[16];
-        sprintf(clave_cpu, 16, "%d", cpu->cpu_id); ///creo que se puede mejorar, incluso probar con string_itoa , string_from_format 
-                                                    //queson de la commons/string.h  xd
+        char *clave_cpu = string_itoa(cpu->id_cpu);
 
-        if (dictionary_has_key(procesos_en_exec, clave_cpu)) continue; 
+ //lucas(8/5): esta CPU tiene un proceso ejecutando???? Sisi --> la salteamos, no le vamos a pisar el laburo xd       
+        if (dictionary_has_key(procesos_en_exec, clave_cpu)) {
+            free(clave_cpu); 
+            continue;
+        }
+        free(clave_cpu); 
 
-        t_proceso *proceso = elegir_siguiente_de_ready();
+        t_proceso *proceso = elegir_siguiente_de_ready(); //lucas(8/5): cpu libre, buscamos el proximo proceso en READY
         if (!proceso) break; //pensar que si READY esta vacio ya no tiene sentido seguir mirando las otras CPUs
 
-        asignar_proceso_a_cpu(cpu->cpu_id, proceso);
+        asignar_proceso_a_cpu(cpu->id_cpu, proceso);
 
         Paquete paquete_envio_pid;
         crear_paquete(&paquete_envio_pid, DEVOLVER_PID);
         buffer_agregar_uint32(&paquete_envio_pid.payload, proceso->pid);
-        enviar_paquete(cpu->socket_fd, &paquete_envio_pid);
+        enviar_paquete(cpu->socket_datos, &paquete_envio_pid);
         liberar_paquete(&paquete_envio_pid);
-    } */
+    } 
 }
 
 void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso) {

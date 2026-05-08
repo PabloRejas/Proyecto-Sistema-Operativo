@@ -17,6 +17,18 @@ extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_blocked;
 extern pthread_mutex_t mutex_exec;
 
+//lucas(8/5): necesario para multi-cpu en planificador_corto_plazo
+typedef struct{
+    int id_cpu;
+    int socket_datos;
+    int socket_interrupcion;
+} t_cpu_info;
+
+//lucas(8/5): la lista de todaas las CPUs que estan vivas, sin importar si estan ocupadas o libres
+//ojo esto es disitnto a procesos_en_exec, esa solo trakeamos las CPUs que tienen un prceso adentro
+extern t_list *cpus_conectadas;
+extern pthread_mutex_t mutex_cpus_conectadas; //lucas(8/5):porque dos hilos pueden tocas la lista al mismo tiempo
+
 void inicializar_colas(void);
 void destruir_colas(void);
 
@@ -27,5 +39,9 @@ t_proceso *sacar_de_ready(void);
 t_proceso *sacar_de_exec(char *cpu_id);
 t_proceso *sacar_de_new(void);
 void asignar_a_exec(char *cpu_id, t_proceso *proceso);
+
+void registrar_cpu(int id_cpu, int socket_datos);
+t_cpu_info *cpu_info_por_id(int id_cpu);
+bool cpu_esta_libre(int id_cpu);
 
 #endif
