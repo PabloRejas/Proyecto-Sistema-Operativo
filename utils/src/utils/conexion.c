@@ -257,7 +257,7 @@ bool enviar_paquete(int socket, const Paquete *paquete) {
 bool recibir_paquete(int socket, Paquete *paquete) {
     bool ok = recibir_bytes(socket, &paquete->operacion, sizeof(paquete->operacion));
     if (!ok) {
-        crear_buffer(&paquete->payload); // para que el buffer tenga un valor conocido
+        crear_paquete(paquete, CLIENTE_DESCONECTADO); // para que el paquete tenga un valor conocido y no datos basura
         return false;
     }
 
@@ -293,6 +293,10 @@ static void obtener_ip_y_puerto(t_config *config, const char *nombre_modulo, con
 
     *ip = config_get_string_value(config, ip_key);
     *puerto = config_get_string_value(config, puerto_key);
+
+    if (*ip == NULL || *puerto == NULL) {
+        log_error(logger, "No se pudo leer (%s|%s) del config", ip_key, puerto_key);
+    }
 }
 
 int conectar_modulo(op_code tipo_handshake, t_config *config, const char *nombre_modulo) {

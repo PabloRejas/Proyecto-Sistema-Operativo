@@ -85,7 +85,7 @@ void io_sleep(Paquete *paquete){
     //Loggear inicio
     log_info(logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo);
     
-    //Ejecutar usleep (Se multiplica por 1000 para convertir a microsegundos)
+    //Ejecutar usleep (Se multiplica por 1000 para convertir a milisegundos)
     usleep(tiempo * 1000);
     
     //Loggear fin

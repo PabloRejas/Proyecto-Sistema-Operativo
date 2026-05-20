@@ -12,7 +12,7 @@ pthread_mutex_t mutex_cola_ready;
 pthread_mutex_t mutex_cola_blocked;
 pthread_mutex_t mutex_exec;
 
-t_list *cpus_conectadas = NULL;
+t_list *cpus_conectadas = NULL; // t_cpu_info
 pthread_mutex_t mutex_cpus_conectadas;
 
 

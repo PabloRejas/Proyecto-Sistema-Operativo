@@ -44,7 +44,7 @@ ejecutar kernel_memory &
 sleep 0.5
 
 # Y repetir...
-ejecutar kernel_scheduler &
+ejecutar kernel_scheduler proceso_inicial.txt &
 sleep 0.5
 
 ejecutar memory_stick 1024 &
@@ -54,7 +54,9 @@ sleep 0.5
 ejecutar cpu 0 &
 #ejecutar cpu 1 &
 
-ejecutar io "[Tipo]"
+ejecutar io "STDIN" # Es case-insensitive (por ahora o tal vez por siempre)
+ejecutar io "STDOUT"
+ejecutar io "SLEEP"
 
 ejecutar swap
 
