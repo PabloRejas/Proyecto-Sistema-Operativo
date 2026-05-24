@@ -16,11 +16,16 @@ function ejecutar () {
     # Cambiar al directorio del módulo
     pushd "$modulo" > /dev/null
 
-    # Ejecutar el módulo con sus parámetros de consola
-    "$ejecutable" "$config" "$@"
+    # Ejecutar el módulo con sus parámetros de consola (en segundo plano gracias al &)
+    "$ejecutable" "$config" "$@" &
 
     # Volver al directorio original
     popd > /dev/null
+}
+
+# Suena horrendo pero es lo que ocurre
+function matar_hijos () {
+    kill `pgrep --parent $$`
 }
 
 printf "\nCompilando todos los módulos...\n\n"
@@ -36,23 +41,26 @@ done
 
 printf "\nCompilación finalizada. Ejecutando...\n\n"
 
+# Mata a todos los procesos hijos si el usuario presiona CTRL+C
+trap 'echo CTRL+C detectado; matar_hijos' INT
 
-# Ejecutar todos los módulos a la vez (en segundo plano gracias al &).
-ejecutar kernel_memory &
+
+# Ejecutar todos los módulos a la vez (en segundo plano gracias al & dentro de la función ejecutar).
+ejecutar kernel_memory
 # Luego esperar 1 segundo para "asegurarse" de que el módulo inició correctamente,
 # ya que todos dependen de kernel_memory
 sleep 0.5
 
 # Y repetir...
-ejecutar kernel_scheduler proceso_inicial.txt &
+ejecutar kernel_scheduler proceso_inicial.txt
 sleep 0.5
 
-ejecutar memory_stick 1024 &
+ejecutar memory_stick 1024
 sleep 0.5
 
 # Se pueden agregar más cpus
-ejecutar cpu 0 &
-#ejecutar cpu 1 &
+ejecutar cpu 0
+#ejecutar cpu 1
 
 ejecutar io "STDIN" # Es case-insensitive (por ahora o tal vez por siempre)
 ejecutar io "STDOUT"
