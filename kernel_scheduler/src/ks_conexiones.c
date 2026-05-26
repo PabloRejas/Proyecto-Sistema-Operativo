@@ -7,7 +7,20 @@
 
 static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento);
 static void avisar_km_destruir_proceso(uint32_t pid);
+static uint32_t proximo_pid = 1;
+static pthread_mutex_t mutex_proximo_pid = PTHREAD_MUTEX_INITIALIZER;
 
+//~~~~~~~~~~~~~~~~ CONTADOR ATOMICO DE PIDS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//lucas(26/5): cada vez q un proceso ejecuta INIT_PROC necesito un PID nuevo y unico
+//arrancamos en 1 porq el 0 ya esta reservado para el proceso inicial
+//el mutex es porq dos hilos atender_cliente (uno por cada CPU) podria pedir un PID
+//al mismo tiempo, si no lo protejo me dan el mismo numero a los dos y queda el quilombo
+static uint32_t obtener_proximo_pid(void){
+    pthread_mutex_lock(&mutex_proximo_pid);
+    uint32_t pid = proximo_pid++;   //devuelvo el actual y dejo el siguiente listo
+    pthread_mutex_unlock(&mutex_proximo_pid);
+    return pid;
+}
 // ---------------------- CONECTAR A KM COMO CLIENTE -----------------------
 int conectar_kernel_memory(void){
     char *ip = config_get_string_value(config, "IP_KERNEL_MEMORY");
@@ -222,6 +235,38 @@ while(1){
 
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez
+            break;
+        }
+        /*lucas(26/5): un proceso pide crear un hijo durante su ejecucion (tipo fork())
+        ojo el padre NO se desaloja con esta syscall, sigue ejecutando como si nada
+        por aca aca no toque procesos_en_exec ni el timer del quantum a diferencia de IO/MUTEX/EXIT*/
+
+        case SYSCALL_INIT_PROC: {
+            //lucas(26/5) ojo: el orden de los campos TIENE q matchear lo q manda la CPU 
+            //(id_cpu, pid_padre, path, prioridad), sino se lee todo corrupto
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid_padre = buffer_leer_uint32(&paquete.payload);
+            char *path_archivo = buffer_leer_string(&paquete.payload);
+            uint32_t prioridad_hijo = buffer_leer_uint32(&paquete.payload);
+            (void)id_cpu;  //no lo uso porq el padre no se desaloja
+        
+            log_info(logger, "## (%u) - Solicito syscall: INIT_PROC", pid_padre);
+            uint32_t nuevo_pid = obtener_proximo_pid(); //obtener_proximo_pid es atomico, no me pisan otros hilos
+        
+            t_proceso *proceso_hijo = crear_proceso(nuevo_pid, prioridad_hijo);
+            proceso_hijo->path_instrucciones = strdup(path_archivo);
+            agregar_a_new(proceso_hijo);
+            //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
+        
+            //lucas(26/5):le aviso a KM q tambien lo cree de su lado, sino cuando la CPU le pida instrucciones explota
+            Paquete paquete_crear_proceso;
+            crear_paquete(&paquete_crear_proceso, CREAR_PROCESO);
+            buffer_agregar_uint32(&paquete_crear_proceso.payload, nuevo_pid);
+            buffer_agregar_string(&paquete_crear_proceso.payload, path_archivo);
+            enviar_paquete(socket_kernel_memory, &paquete_crear_proceso);
+            liberar_paquete(&paquete_crear_proceso);
+        
+            free(path_archivo);
             break;
         }
 
