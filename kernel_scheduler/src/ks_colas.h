@@ -44,4 +44,17 @@ void registrar_cpu(int id_cpu, int socket_datos);
 t_cpu_info *cpu_info_por_id(int id_cpu);
 bool cpu_esta_libre(int id_cpu);
 
+//~~~~~~~~~~~~~~~~~ (26/5) IOS CONECTADAS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//lucas(26/5): igual q t_cpu_info pero para los IOS (STIND/STOUT/SLEEP)
+typedef struct{
+    char *nombre; //la idea es guardar aca stind,stdout, sleep q viene en el handshake
+    int socket_datos; //y por aca le mando las peticiones al modulo IO despues
+} t_io_info;
+
+extern t_list *ios_conectadas; //basicamente hagio lo mismo que hice con la cpu pero para la io
+extern pthread_mutex_t mutex_ios_conectadas;
+void registrar_io(char *nombre, int socket_datos);
+
+t_proceso *proceso_en_exec(int id_cpu);
+t_proceso *sacar_de_blocked_por_pid(uint32_t pid);
 #endif

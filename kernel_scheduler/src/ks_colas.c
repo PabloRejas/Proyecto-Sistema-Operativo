@@ -1,5 +1,7 @@
 #include "ks_colas.h"
 
+static void destruir_io_info(void *p);
+
 // lucas: inicializamos porque me llenaba de datos basura al no llamar todavia list_create()
 t_list *cola_new = NULL;
 t_list *cola_ready = NULL;
@@ -15,6 +17,9 @@ pthread_mutex_t mutex_exec;
 t_list *cpus_conectadas = NULL; // t_cpu_info
 pthread_mutex_t mutex_cpus_conectadas;
 
+t_list *ios_conectadas = NULL;
+pthread_mutex_t mutex_ios_conectadas;
+
 
 void inicializar_colas(void){
     cola_new = list_create();
@@ -22,7 +27,9 @@ void inicializar_colas(void){
     cola_blocked = list_create();
     procesos_en_exec = dictionary_create();
     cpus_conectadas = list_create();
+    ios_conectadas = list_create();
 
+    pthread_mutex_init(&mutex_ios_conectadas, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
     pthread_mutex_init(&mutex_cola_ready, NULL);
     pthread_mutex_init(&mutex_cola_blocked, NULL);
@@ -131,8 +138,60 @@ void destruir_colas(void){
     list_destroy_and_destroy_elements(cola_ready, (void *)destruir_proceso);
     list_destroy_and_destroy_elements(cola_blocked, (void *)destruir_proceso);
     dictionary_destroy_and_destroy_elements(procesos_en_exec, (void *)destruir_proceso);
+    //lucas(26/5): tambien hay q liberar cpus_conectadas e ios_conectadas, sino leak xd
+    list_destroy_and_destroy_elements(cpus_conectadas, free);   //t_cpu_info no tiene punteros adentro, alcanza con free
+    list_destroy_and_destroy_elements(ios_conectadas, destruir_io_info);
     pthread_mutex_destroy(&mutex_cola_new);
     pthread_mutex_destroy(&mutex_cola_ready);
     pthread_mutex_destroy(&mutex_cola_blocked);
     pthread_mutex_destroy(&mutex_exec);
+    pthread_mutex_destroy(&mutex_cpus_conectadas);   //lucas(26/5): faltaba destruir estos 2 mutex tambien, me tiraba warning
+    pthread_mutex_destroy(&mutex_ios_conectadas);
+}
+
+//~~~~~~~~~~~~~~~~~~~~(26/5)~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//lucas(25/5): libera el strdup del nombre + el struct (lo usa list_destroy_and_destroy_elements)
+static void destruir_io_info(void *p){
+    t_io_info *io = p;
+    free(io->nombre);
+    free(io);
+}
+
+//lucas(26/5): igual q registrar_cpu pero para los IOs, la llama atender_cliente cuando llega un HANDSHAKE_IO
+//lo que pasaba era que despachar_io_a_dispositivo no sabia a q socket mandar la peticion
+void registrar_io(char *nombre, int socket_datos){
+    pthread_mutex_lock(&mutex_ios_conectadas);
+    t_io_info *info = malloc(sizeof(t_io_info));
+    if(info == NULL){
+        log_error(logger, "registrar_io: malloc fallo");
+        pthread_mutex_unlock(&mutex_ios_conectadas);
+        return;
+    }
+    info->nombre = strdup(nombre);  //lucas(26/5): hago una copia porq el q me llama hace free del original despues
+    info->socket_datos = socket_datos;
+    list_add(ios_conectadas, info);
+    pthread_mutex_unlock(&mutex_ios_conectadas);
+}
+
+t_proceso *proceso_en_exec(int id_cpu){
+    char *clave_cpu = string_itoa(id_cpu);
+    pthread_mutex_lock(&mutex_exec);
+    t_proceso *proceso = dictionary_get(procesos_en_exec, clave_cpu);
+    pthread_mutex_unlock(&mutex_exec);
+    free(clave_cpu);
+    return proceso;
+}
+
+t_proceso *sacar_de_blocked_por_pid(uint32_t pid){
+    pthread_mutex_lock(&mutex_cola_blocked);
+    t_proceso *encontrado = NULL;
+    for(int i = 0; i < list_size(cola_blocked); i++){ //lucas(26/5): creo q se puede mejorar pero por ahora va bien
+        t_proceso *proceso = list_get(cola_blocked, i);
+        if(proceso->pid == pid){
+            encontrado = list_remove(cola_blocked, i); //lo encontramos, lo sacamos
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cola_blocked);
+    return encontrado;
 }

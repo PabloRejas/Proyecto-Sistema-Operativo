@@ -1,6 +1,12 @@
 #include "ks_base.h"
 #include "ks_conexiones.h"
 #include "ks_colas.h"
+#include "ks_planificador.h" 
+#include "ks_mutex.h"  
+#include "ks_proceso.h"    
+
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento);
+static void avisar_km_destruir_proceso(uint32_t pid);
 
 // ---------------------- CONECTAR A KM COMO CLIENTE -----------------------
 int conectar_kernel_memory(void){
@@ -42,40 +48,6 @@ void iniciar_servidor_kernel_scheduler(void){
     }
 }
 // =============== ATENDER CLIENTE COMO SERVIDOR -======================================================
-void atender_cliente(int socket_descriptor){
-    Paquete handshake;
-    recibir_paquete(socket_descriptor, &handshake);
-
-    switch (handshake.operacion){
-  //~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~ la CPU acisa al identificarse ~~~~~~~~~~~~~~~~
-    case HANDSHAKE_CPU:{
-        uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
-        log_info(logger, "## CPU %d Conectada", id_cpu);
-        registrar_cpu(id_cpu, socket_descriptor); //lucas(8/5): sin esto la CPU se conecta pero el planificador nunca le manda nada
-        break;
-    }
-    case HANDSHAKE_IO:
-        log_info(logger, "IO Conectada");
-        break;
-    default:
-        log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
-        liberar_paquete(&handshake);
-        liberar_conexion(socket_descriptor);
-        return;
-    }
-    liberar_paquete(&handshake);
-    enviar_handshake(socket_descriptor, HANDSHAKE_OK);
-
-    while (1){
-        Paquete paquete;
-        bool ok = recibir_paquete(socket_descriptor, &paquete);
-        if (!ok)
-            break; // cliente desconectado
-
-        log_info(logger, "Operación recibida: %d", paquete.operacion);
-        liberar_paquete(&paquete);
-    }
-}
 
 void *thread_atender_cliente(void *arg){
     int socket_cliente = *(int *)arg;
@@ -83,4 +55,214 @@ void *thread_atender_cliente(void *arg){
     atender_cliente(socket_cliente);
     liberar_conexion(socket_cliente);
     return NULL;
+}
+
+//~~~~~~~~~~~~~~~~~~~ BUCLE PRINCIPAL DEL KS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/* lucas(26(5): atender_cliente() corre en un hilo aparte por cada CPU o IO q se conecta
+todo lo q nos mande va a terminar cmabiando el estado de algun proceso. por ejemplo:
+si me llega FIN_QUANTUM saco el proceso de exec y lo mando al final de ready otra vez 
+*/
+
+
+/*lucas(26/5): HANDSHAKE inicial, ojo q va ANTES del while
+el cliente nos manda HANDSHAKE_CPU o HANDSHAKE_IO UNA sola vez cuando se conecta,
+despues nunca mas lo manda, si lo meto dentro del while no se ejecuta nunca porq cada
+vuelta del loop quedo esperando un paquete q ya no va a llegar xd
+*/
+void atender_cliente(int socket_descriptor){
+Paquete handshake;
+if(!recibir_paquete(socket_descriptor, &handshake)) return;
+
+switch(handshake.operacion){
+    case HANDSHAKE_CPU: {
+        uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
+        log_info(logger, "## CPU %u conectada", id_cpu);
+        registrar_cpu(id_cpu, socket_descriptor); //lucas(26/5): sin esto el planificado no lo "ve"
+        break;
+    }
+    case HANDSHAKE_IO: {
+        char *nombre_io = buffer_leer_string(&handshake.payload);
+        log_info(logger, "IO %s Conectada", nombre_io);
+        registrar_io(nombre_io, socket_descriptor); //lucas(26/5):para q despachar_io_a_dispositivo lo encuentre despues xd
+        free(nombre_io); //lucas(26/5): buffer_leer_string hace malloc, hay q liberar sino leak [a partir de aca lo tomare por sabido y ya no pondre este tipo de comentario asi no lleno de comentarios para cuando haga free por culpa de algun malloc]
+        break;
+    }
+    default:
+        log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
+        liberar_paquete(&handshake);
+        return;
+}
+liberar_paquete(&handshake);
+enviar_handshake(socket_descriptor, HANDSHAKE_OK);
+//..........................LOOP DE OPERACIONES ............................................
+while(1){
+    Paquete paquete;
+    if(!recibir_paquete(socket_descriptor, &paquete)) break;
+
+    switch(paquete.operacion){
+        //lucas(26/5): la CPU nos confirma q el quantum termino (despues de q nuestro timer le mando FIN_QUANTUM)
+        //el proceso vuelve al final de READY a hacer la cola de nuevo
+        case FIN_QUANTUM: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu); //lucas(26/5): ojoo string_itoa hizo malloc, hay que liberar
+            if(proceso){
+                cambiar_estado_proceso(proceso, ESTADO_READY);
+                agregar_a_ready(proceso);
+            }
+            break;
+        }
+        /*lucas(26/5): el proceso ejecuto un SLEEP/STDIN/STDOUT en su pseudocodigo, lo q hice fue:
+        sacarlo de EXEC, mandarlo a BLOCKED y delegar la peticion al IO correspondiente
+        (el q tenga el nombre q dice el payload, ej: si dice "STDOUT" busca eñ IO STDOUT)
+
+        igual ojo con el formato del payload, el CPU me lo manda distinto segun q dispositivo sea:
+
+        SLEEP: (id_cpu, pid, "SLEEP", tiempo_ms)
+        STDIN: (id_cpu, pid, "STDIN", direccion, tamanio) (evitemos ñ para el quien este leyendon esto xd / de paso quiero ver si realmente leen estos comentarios)
+        STDOUT: (id_cpu, pid, "STDOUT", direccion, tamanio)
+        
+        para el cjeckpoint 2 con el KM mock me alcanza con leer el primer uint32 (q es "arguemtno"), el resto corresponde al check3
+        */
+        case SYSCALL_IO: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            char *dispositivo = buffer_leer_string(&paquete.payload); //lucas(26/5): STDIN/STDOUT/SLEEP
+            uint32_t argumento = buffer_leer_uint32(&paquete.payload); //tiempo (SLEEP) o direcion (STIND/STOOUT)
+
+            log_info(logger, "## (%u) - Solicito syscall: IO", pid);
+
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+            cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
+            agregar_a_blocked(proceso);
+            despachar_io_a_dispositivo(dispositivo, proceso, argumento); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
+
+            free(dispositivo);
+            break;
+        }
+        case SYSCALL_MUTEX_CREATE: {
+            uint32_t id_cpu =buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            char *nombre_mutex = buffer_leer_string(&paquete.payload);
+            (void)id_cpu; //lucas(26/5): a todos los que casteo a vacio "(void)etc..." es para que me deje de tirar warning por no usarla xd
+
+            log_info(logger, "## (%u) - SOlicito syscall: MUTEX", pid);
+
+            mutex_init(nombre_mutex);
+            free(nombre_mutex);
+            break;
+        }
+        case SYSCALL_MUTEX_LOCK: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            char *nombre_mutex = buffer_leer_string(&paquete.payload);
+            (void) pid; //el pid lo sacamos del proceso_en_exec, no del payload
+
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
+
+            t_proceso *proceso = proceso_en_exec(id_cpu);
+            if(!mutex_lock(nombre_mutex, proceso)){
+                //lucas(26/5): si fue false, el mutex estaba TOMADO, mutex_lock ya encolo al proceso en mutex.expera
+                //nosotros lo sacamos de EXEC y lo pasamos  BLOCKED, cuando el dueño haga UNLOCK,
+                //mutex_unlock nos devuelve este proceso (case UNLOCK q seria el q esta abajo de este case) y lo movemos a READY
+                char *clave_cpu = string_itoa(id_cpu);
+                sacar_de_exec(clave_cpu);
+                free(clave_cpu);
+                cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
+            }
+            // si fue true: mutex_lock le entrego el mutex al toque, el proceso sigue ejecutando, no hay q hacer nada xd
+            free(nombre_mutex);
+            break;
+        }
+        case SYSCALL_MUTEX_UNLOCK: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            char *nombre_mutex = buffer_leer_string(&paquete.payload);
+            (void)id_cpu; //UNLOCK no bloquea ni desaloja al q libera, solo despierta a otro
+
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
+
+            t_proceso *despertado = mutex_unlock(nombre_mutex, pid);
+            if(despertado){
+                //lucas(26/5): habiia alguien esperando, el primero de la cola  FIFO recbe el mutex y vuelve a READY
+                cambiar_estado_proceso(despertado, ESTADO_READY);
+                agregar_a_ready(despertado);
+            }
+            //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
+            free(nombre_mutex);
+            break;
+        }
+        //lucas(26/5): el proceso termino, va a EXIT con motivo SUCCESS y le avisamos a KM q libere los segmentos (coff Pablo)
+        case SYSCALL_EXIT: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+
+            log_info(logger, "## (%u) - Solicito syscall: EXIT", pid);
+            //lucas(26/5):misma logica q SYSCALL_IO
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+            cambiar_estado_proceso(proceso, ESTADO_EXIT);
+
+            log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCES", proceso->pid);
+
+            avisar_km_destruir_proceso(pid);
+            destruir_proceso(proceso);
+            break;
+        }
+        //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
+        case IO_FINALIZADA: {
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+
+            t_proceso *proceso = sacar_de_blocked_por_pid(pid);
+            log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
+
+            cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
+            agregar_a_ready(proceso); //al final de la cola otra vez
+            break;
+        }
+
+        default:
+            log_warning(logger, " Operacion %d no manejada", paquete.operacion);
+    }
+    liberar_paquete(&paquete);
+}
+}
+
+//.......................... funciones auxiliares ......................
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento){
+    //lucas(26/5): tomamos el lock porq otra CPU puede estar agregando IOs en paralelo
+    pthread_mutex_lock(&mutex_ios_conectadas);
+    int socket_io = -1;
+    for(int i = 0; i < list_size(ios_conectadas); i++){ //se puede mejorar, pero por ahora va xd
+        t_io_info *io = list_get(ios_conectadas, i);
+        if(strcmp(io->nombre, nombre_dispositivo) == 0){
+            socket_io = io->socket_datos;
+            break; //si lo encuentra, dejamos de buscar
+        }
+    }
+    pthread_mutex_unlock(&mutex_ios_conectadas);
+    //lucas(26/5): peroo si no hay un IO con ese nombre conectado, warning y nos vamos 
+    if(socket_io == -1){
+        log_warning(logger, "No hay IO conectado para '%s' (PID %u)", nombre_dispositivo, proceso->pid);
+        return;
+    }
+    //lucas(26/5): le mandamos (PID, argumento), el IO sabe q hacer segun su tipo
+    Paquete paquete_io;
+    crear_paquete(&paquete_io, SYSCALL_IO);
+    buffer_agregar_uint32(&paquete_io.payload, proceso->pid);
+    buffer_agregar_uint32(&paquete_io.payload, argumento);
+    enviar_paquete(socket_io, &paquete_io);
+    liberar_paquete(&paquete_io);
+}
+
+static void avisar_km_destruir_proceso(uint32_t pid){
+    Paquete paquete_fin;
+    crear_paquete(&paquete_fin, FINALIZAR_PROCESO);
+    buffer_agregar_uint32(&paquete_fin.payload, pid);
+    enviar_paquete(socket_kernel_memory, &paquete_fin);
+    liberar_paquete(&paquete_fin);
 }

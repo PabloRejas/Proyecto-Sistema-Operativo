@@ -31,6 +31,13 @@ void inicializar_io(int argc, char **argv)
         log_error(logger, "Tipo de IO desconocido: %s", tipo_io);
         exit(EXIT_FAILURE);
     }
-    socket_kernel_scheduler = conectar_modulo(HANDSHAKE_IO, io_config, "KERNEL_SCHEDULER");
+
+    //lucas(26/5): el KS necesita saber q tipo de IO es (stdin/stout/sleep), lo mandamos como string en el handshake
+    Paquete handshake;
+    crear_paquete(&handshake, HANDSHAKE_IO);
+    buffer_agregar_string(&handshake.payload, tipo_io);   //tipo_io es global del IO 
+    socket_kernel_scheduler = conectar_modulo_con_paquete(&handshake, io_config, "KERNEL_SCHEDULER");
+    liberar_paquete(&handshake);
     log_info(logger, "## Conectado a Kernel Scheduler");
+    //lucas(26/5): sin esto, el KS no sabia que IO es y despachar_io_a_dispositivo no encontraba el destino
 }

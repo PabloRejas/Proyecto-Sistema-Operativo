@@ -32,7 +32,9 @@ typedef enum{
     FINALIZAR_PROCESO,
 
     SYSCALL_IO,
-    SYSCALL_MUTEX,
+    SYSCALL_MUTEX_CREATE,//lucas(26/5): separamos el MUTEX en 3, asi cada syscall es atomica y el switch del KS sale directo sin strcmp
+    SYSCALL_MUTEX_LOCK,
+    SYSCALL_MUTEX_UNLOCK,
     SYSCALL_EXIT,
     SYSCALL_MEM,
     SYSCALL_INIT_PROC,
