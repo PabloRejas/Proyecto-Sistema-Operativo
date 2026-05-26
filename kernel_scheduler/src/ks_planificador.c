@@ -79,6 +79,8 @@ void planificar_corto_plazo(void) {
 
         asignar_proceso_a_cpu(cpu->id_cpu, proceso);
 
+        iniciar_temporizador_quantum(cpu->id_cpu, proceso->pid); //<----- lucas(25/5): aca esta la clave, si es RR arranca el timer, peeeero si es FIFO no hace nada
+
         Paquete paquete_envio_pid;
         crear_paquete(&paquete_envio_pid, DEVOLVER_PID);
         buffer_agregar_uint32(&paquete_envio_pid.payload, proceso->pid);
@@ -93,4 +95,56 @@ void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso) {
     char clave_cpu[16];
     snprintf(clave_cpu, 16, "%d", cpu_id); 
     dictionary_put(procesos_en_exec, clave_cpu, proceso);  
+
+}
+//~~~~~~~~~~~~~~~~~~~~~ TIMER DE QUANTIM RR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+//lucas(25/5):struct chiquito q viaja al hilo del timer
+typedef struct{
+    uint32_t id_cpu; //a que cpu le toca
+    uint32_t pid; //que proceso estaba corriendo cuando se armo el timer
+} t_temporizador_quantum;
+
+static void *bucle_temporizador_quantum(void *arg){
+    t_temporizador_quantum *temporizador = arg;
+
+    usleep(quantum_rr * 1000); //lucas(25/5): esta en ms y usleep pide microsegundos, por eso *1000
+    char *clave_cpu = string_itoa(temporizador->id_cpu);
+
+    pthread_mutex_lock(&mutex_exec);
+    t_proceso *proceso_actual = dictionary_get(procesos_en_exec, clave_cpu);
+    bool sigue_el_mismo = (proceso_actual != NULL && proceso_actual->pid == temporizador->pid);
+    pthread_mutex_unlock(&mutex_exec);
+    free(clave_cpu); //lucas(25/5): ojoo string_itoa hace malloc, sino leak
+
+    if(sigue_el_mismo){
+        //lucas(25/5): el proceso sigue ejecutando --> mando FIN_QUANTUM a la cpu para q lo desaloje
+        Paquete paquete_fin;
+        crear_paquete(&paquete_fin, FIN_QUANTUM);
+        buffer_agregar_uint32(&paquete_fin.payload, temporizador->pid);
+
+        t_cpu_info *cpu = cpu_info_por_id(temporizador->id_cpu);
+        if(cpu != NULL) enviar_paquete(cpu->socket_datos, &paquete_fin);
+        liberar_paquete(&paquete_fin);
+
+        log_info(logger, "## (%u) - Desalojado por fin de quantum", temporizador->pid);
+    }
+    free(temporizador); //el free aca porq nadie mas tiene el puntero a este struct (es solo nuestro)
+    return NULL;
+}
+//lucas(25/5): la llama planificador_corto_plazo cuando hace READY -->EXEC spñp arramca si es RR
+//(en FIFO no hay Q, asi q hacemos return temprano y listo)
+void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid){
+    if(strcmp(planificador_algoritmo, "RR") != 0) return; //FIFO ni se entera
+
+    t_temporizador_quantum *temporizador = malloc(sizeof(t_temporizador_quantum));
+    if(temporizador == NULL){
+        log_error(logger, "iniciar_temporizador_quantum: malloc fallo");
+        return;
+    }
+    temporizador->id_cpu = id_cpu;
+    temporizador->pid = pid;
+
+    pthread_t hilo;
+    pthread_create(&hilo, NULL, bucle_temporizador_quantum, temporizador);
+    pthread_detach(hilo); //se libera solo al terminar (igual q el bucle_planificador)
 }
