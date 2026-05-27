@@ -121,8 +121,15 @@ while(1){
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu); //lucas(26/5): ojoo string_itoa hizo malloc, hay que liberar
             if(proceso){
+            //lucas(27/5): ojo lo q hacemos aca es replanificarlo, si estamos en compactacion (true), el proceso
+            //q vuelve NO va a READY normal, va a la lista de desalojados y se hace sem_post, asi el PEDIDO_COMPACTACION
+            //se despierta cuando volvieron todas las CPUs    
+                if(flag_planificacion_pausada){
+                    registrar_cpu_desalojada(proceso); //compactacion en curso: NO va a ready, va a la lista temporal y avisa con sem_post
+                } else {
                 cambiar_estado_proceso(proceso, ESTADO_READY);
                 agregar_a_ready(proceso);
+                }
             }
             break;
         }
@@ -267,6 +274,32 @@ while(1){
             liberar_paquete(&paquete_crear_proceso);
         
             free(path_archivo);
+            break;
+        }
+        //lucas(27/5): KM me pide desalojar todas las CPUs antes de compactar
+        case PEDIDO_COMPACTACION: {
+
+            log_info(logger, "## Inicio de compactacion");
+            flag_planificacion_pausada = true; //lucas(27/5): para evitar el race condition, la idea es que avise al planificador q pause (no evnia mas PIDs hasta fin de compactacion)
+            desalojar_todas_las_cpus(); //lucas(27/5): recordatorio de mandar INTERRUPCION a cada CPU registrada en cpus_conectadas
+
+            //lucas(27/5): mi idea es que bloquea hasta q todas las CPUs hayan vuelto sus PIDs
+            //lo armo con un semaforo contador (sem_t), detalles en ks_planificador.c xd
+            esperar_que_se_desalojen_todas();
+
+            Paquete ok; //lucas(25/5): OK, KM ya puede compactar
+            crear_paquete(&ok, FIN_COMPACTACION);
+            enviar_paquete(socket_kernel_memory, &ok);
+            liberar_paquete(&ok);
+            break;
+        }
+        case FIN_COMPACTACION: {
+            //lucas(27/5): KM termino de compactar, los procesos q habiamos desalojados vuelven a READY
+            log_info(logger, "## Fin de compactacion");
+
+            flag_planificacion_pausada = false;
+            //lucas(27/5): los procesos desalojados se ponen al principio de READY segun el TP
+            replanificar_procesos_desalojados();
             break;
         }
 

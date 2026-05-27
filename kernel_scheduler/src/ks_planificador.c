@@ -1,6 +1,16 @@
 #include "ks_planificador.h"
 #include "ks_colas.h"
 #include <unistd.h> //para el usleep xd
+#include <semaphore.h> 
+
+sem_t sem_cpus_desalojadas;
+static pthread_mutex_t mutex_lista_desalojados = PTHREAD_MUTEX_INITIALIZER;
+static int cpus_a_esperar = 0;
+bool flag_planificacion_pausada = false;
+//lucas(27/5): lista temporal con los procesos deslojados, al final de la comptacion los reencolo
+// al principio de READY segun el tp
+static t_list *procesos_desalojados_compactacion = NULL;
+
 
 void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
     if (proceso == NULL) return; //para evitar que se rompa con null
@@ -65,6 +75,7 @@ t_proceso *elegir_siguiente_de_ready(void) {
 
 //lucas(8/5): recorre TODAS las CPUs conectadas, asu tenemos multi-CPU sin nada raro xd
 void planificar_corto_plazo(void) {
+    if(flag_planificacion_pausada) return; //lucas(27/5): la idea es que si estamos en plena compactacion, no dispatchear procesos a las CPUs (las tablas de segmentos las estaran moviendo KM)
     if (!cpus_conectadas || list_is_empty(cpus_conectadas)) return; //si no hay CPUs no hay nada que hacer, ni modo
 
     for (int i = 0; i < list_size(cpus_conectadas); i++) { //lucas(8/5): iteramos cada CPU conectada y vemos si alguna esya libre
@@ -153,4 +164,69 @@ void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid){
     pthread_t hilo;
     pthread_create(&hilo, NULL, bucle_temporizador_quantum, temporizador);
     pthread_detach(hilo); //se libera solo al terminar (igual q el bucle_planificador)
+}
+//~~~~~~~~~~~~~~~~~~~~~~~~~~ PEDIDO COMPACTACION + COORDINACION DEL DESALOJO ~~~~~~~~~~~~~~~~~~~~
+//lucas(27/5): la llama ks_inicializar.c una vez al arrancar el KS, asi el semaforo arranca en 0
+void inicializar_compactacion(void) {
+    sem_init(&sem_cpus_desalojadas, 0, 0);   //arranca en 0 , el primer sem_wait se bloquea hasta el primer sem_post
+}
+
+void desalojar_todas_las_cpus(void){
+    procesos_desalojados_compactacion = list_create();
+    cpus_a_esperar = 0;
+
+    //lucas(27/5): por cada CPU ocupada, mandar interrupcion y contar cuantas tenemos q esperar
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    for(int i = 0; i < list_size(cpus_conectadas); i++){
+        t_cpu_info *cpu = list_get(cpus_conectadas, i);
+        if(cpu_esta_libre(cpu->id_cpu)) continue; //pero sin proceso, no hace falta desalojar
+
+        cpus_a_esperar++;
+        Paquete paquete;
+        crear_paquete(&paquete, FIN_QUANTUM);
+        enviar_paquete(cpu->socket_datos, &paquete);
+        liberar_paquete(&paquete);
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
+//lucas(27/5): espero N posts (uno por cada CPU desalojada)
+void esperar_que_se_desalojen_todas(void){
+    for(int i = 0; i < cpus_a_esperar; i++){
+        sem_wait(&sem_cpus_desalojadas);
+    }
+}
+
+//lucas(27/5): la llama el case FIN_QUANTUM en ks_conexiones.c cuando flag_planificacion_pausada da true
+// osea la CPU vuelve durante una compactacion en curso
+void registrar_cpu_desalojada(t_proceso *proceso){
+    pthread_mutex_lock(&mutex_lista_desalojados);
+    list_add(procesos_desalojados_compactacion, proceso);
+    pthread_mutex_unlock(&mutex_lista_desalojados);
+
+    sem_post(&sem_cpus_desalojadas); //un post por cada CPU q se desalojo xd
+}
+
+void encolar_al_principio_ready(t_proceso *proceso) {
+    proceso->estado = ESTADO_READY;
+    if(strcmp(planificador_algoritmo, "CMN") == 0) {
+        //en CMN, principio de la cola de SU prioridad (no la global)
+        t_list *cola = list_get(colas_ready_cmn, proceso->prioridad);
+        list_add_in_index(cola, 0, proceso);   //commons xd, mete en posicion 0
+    } else {
+        pthread_mutex_lock(&mutex_cola_ready);
+        list_add_in_index(cola_ready, 0, proceso);
+        pthread_mutex_unlock(&mutex_cola_ready);
+    }
+}
+
+void replanificar_procesos_desalojados(void){
+    if(!procesos_desalojados_compactacion) return;
+    //encolar al PRINCIPIO de READY (lo dice el TP, son procesos q no tuvieron la culpa xd)
+    while(!list_is_empty(procesos_desalojados_compactacion)){
+        t_proceso *proceso = list_remove(procesos_desalojados_compactacion, 0);
+        cambiar_estado_proceso(proceso, ESTADO_READY);
+        encolar_al_principio_ready(proceso);
+    }
+    list_destroy(procesos_desalojados_compactacion);
+    procesos_desalojados_compactacion = NULL;
 }

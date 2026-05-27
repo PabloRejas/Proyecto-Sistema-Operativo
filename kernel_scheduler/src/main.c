@@ -5,6 +5,7 @@
 
 int main(int argc, char* argv[]) {
     inicializar_kernel_scheduler(argc, argv);
+    inicializar_compactacion();
 
     //conectar con KM
     if (conectar_kernel_memory() != 0) {
