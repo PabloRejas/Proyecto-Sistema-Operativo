@@ -48,11 +48,17 @@ void planificar_largo_plazo(void) {
 
 
 //decide que proceso ejecutar segun el algorimo
+//lucas(27/5): antes en el checkp2 lo deje para que haga solo FIFO+RR
+//ahora con el checkpoint 3 si el algoritmo es CMN, usamos sacar_de_cmn en lugar del sacar_de_ready
 t_proceso *elegir_siguiente_de_ready(void) {
     if (strcmp(planificador_algoritmo, "FIFO") == 0
      || strcmp(planificador_algoritmo, "RR") == 0) {
         return sacar_de_ready();  
     }
+    if(strcmp(planificador_algoritmo, "CMN") == 0){
+        return sacar_de_cmn();
+    }
+    log_warning(logger, "Algoritmo desconocido_ %s", planificador_algoritmo);
 
     return NULL; 
 }

@@ -17,6 +17,10 @@ extern pthread_mutex_t mutex_cola_ready;
 extern pthread_mutex_t mutex_cola_blocked;
 extern pthread_mutex_t mutex_exec;
 
+extern t_list *colas_ready_cmn; //una cola por prioridad
+extern char **algoritmos_por_cola;
+extern uint32_t cantidad_colas_cmn; //en si cuantas prioridades validas hay
+
 //lucas(8/5): necesario para multi-cpu en planificador_corto_plazo
 typedef struct{
     int id_cpu;
@@ -31,6 +35,10 @@ extern pthread_mutex_t mutex_cpus_conectadas; //lucas(8/5):porque dos hilos pued
 
 void inicializar_colas(void);
 void destruir_colas(void);
+
+void inicializar_colas_cmn(t_config *config);
+void agregar_a_ready_cmn(t_proceso *proceso); //lucas(27/5): lo va a usar el largo plazo cuando PLANIFICATION_ALGORITHM=CMN xd
+t_proceso *sacar_de_cmn(void);
 
 void agregar_a_new(t_proceso *proceso);
 void agregar_a_ready(t_proceso *proceso);

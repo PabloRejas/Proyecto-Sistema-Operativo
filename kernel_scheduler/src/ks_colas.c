@@ -35,6 +35,10 @@ void inicializar_colas(void){
     pthread_mutex_init(&mutex_cola_blocked, NULL);
     pthread_mutex_init(&mutex_exec, NULL);
     pthread_mutex_init(&mutex_cpus_conectadas, NULL);
+
+    if(strcmp(planificador_algoritmo, "CMN") == 0){
+        inicializar_colas_cmn(config);
+    }
 }
 // lucas: la logica que uso es darle acceso a un hilo, que haga lo te deba de hacer, y despues sacarle el permiso para que otro hilo tenga acceso
 void agregar_a_new(t_proceso *proceso){
@@ -45,9 +49,13 @@ void agregar_a_new(t_proceso *proceso){
 
 void agregar_a_ready(t_proceso *proceso){
     proceso->estado = ESTADO_READY; // lucas: mutex solo va a proteger la cola, no el proceso
+    if(strcmp(planificador_algoritmo, "CMN") == 0){ //lucas(27/5): si es CMN encolar en la cola q corresponda segun la prioridad
+        agregar_a_ready_cmn(proceso);
+    } else {
     pthread_mutex_lock(&mutex_cola_ready);
     list_add(cola_ready, proceso);
     pthread_mutex_unlock(&mutex_cola_ready);
+    }
 }
 
 void agregar_a_blocked(t_proceso *proceso){
@@ -195,3 +203,48 @@ t_proceso *sacar_de_blocked_por_pid(uint32_t pid){
     pthread_mutex_unlock(&mutex_cola_blocked);
     return encontrado;
 }
+
+//~~~~~~~~~~~~~~~~~~ CMN colas por prioridad (seccion para ir probando en si para lo que es CMN) +~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+t_list *colas_ready_cmn = NULL;
+char **algoritmos_por_cola = NULL;
+uint32_t cantidad_colas_cmn = 0;
+
+void inicializar_colas_cmn(t_config *config){
+    algoritmos_por_cola = config_get_array_value(config, "QUEUES_ALGORITHMS");
+    cantidad_colas_cmn = string_array_size(algoritmos_por_cola);
+    //lucas(27/5): creo N listas vacias, una por nivel de priopridad
+    colas_ready_cmn = list_create();
+    for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
+        list_add(colas_ready_cmn, list_create());
+    }
+    log_info(logger, "CMN inicializado con %u colas", cantidad_colas_cmn);
+}
+
+void agregar_a_ready_cmn(t_proceso *proceso){
+    /*lucas(27/5): la prioridad del proceso viene del INIT_PROC, si esta fuera de rango, el TP
+    dice q no se planifica (cita literal): "no se deberan planificar Procesos que tengan un nivel de prioridad
+    fuera del rango definido dentro del archivo de configuracion"  */
+    if(proceso->prioridad >= cantidad_colas_cmn){
+        log_warning(logger, "PID %u tiene prioridad %u fiera de rango (max %u) -- no se planifica",
+            proceso->pid, proceso->prioridad, cantidad_colas_cmn - 1);
+            return;
+    }
+    //lucas(27/5): lo meto al final de la cola q corresponde, FIFO/RR igual recorren con list_remove(0)
+    t_list *cola = list_get(colas_ready_cmn, proceso->prioridad);
+    list_add(cola, proceso);
+}
+
+//lucas(27/5): prioridad 0 = la MAS prioritariam, por lo que recorro de 0 a N-1 y devuelvo
+//el primero q encuentre en una cola q no este vacia
+t_proceso *sacar_de_cmn(void){
+    for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
+        t_list *cola = list_get(colas_ready_cmn, 1);
+        if(!list_is_empty(cola)){
+            return list_remove(cola, 0);
+        }
+    }
+    return NULL; //ninguna cola tiene procesos, no hay nada para sacar xd
+}
+
+
