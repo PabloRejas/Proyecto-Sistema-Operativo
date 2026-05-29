@@ -136,13 +136,42 @@ void enviar_instruccion(int socket, Paquete* paquete) {
 //registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y 
 //su base global calculada a partir de los demás memory sticks ya registrados
 void registrar_memory_stick(int socket, uint32_t tamanio) {
+    
     t_memory_stick* stick = malloc(sizeof(t_memory_stick));
 
     stick->socket = socket;
     stick->tamanio = tamanio;
     stick->base_global = calcular_base_global(tamanio);
+    
+    // =========================
+    // MANEJO DE HUECOS
+    // =========================
+
+    // si es el primer stick, se asigna el hueco con el tamaño total del stick
+
+    if (list_is_empty(t_hueco_de_memorias)) {
+
+        t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+
+        hueco->base = 0;
+
+        hueco->tamanio = tamanio;
+
+        list_add(t_hueco_de_memorias, hueco);
+    }
+
+    // ya había memory sticks registrados, entonces amplio el ùltimo hueco registrado
+    else {
+
+        // extender último hueco
+        t_hueco_de_memoria* ultimo_hueco = list_get(t_hueco_de_memorias, list_size(t_hueco_de_memorias) - 1);
+
+        ultimo_hueco->tamanio += tamanio;
+    }
 
     list_add(memory_sticks, stick);
+
+
     log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
 
@@ -155,6 +184,59 @@ uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
         base += stick->tamanio;
     }
     return base;
+}
+///////// ALGORITMOS DE ASIGNACION DE SEGMENTOS EN MEMORIA VIRTUAL
+
+t_hueco_de_memoria* buscar_best_fit(uint32_t tamanio) {
+
+    t_hueco_de_memoria* mejor_hueco = NULL;
+
+    for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
+
+        t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
+
+        // si entra
+        if (hueco->tamanio >= tamanio) {
+
+            // primer candidato
+            if (mejor_hueco == NULL) {
+                mejor_hueco = hueco;
+            }
+
+            // mejor candidato (se busca el hueco mas chico)
+            else if (hueco->tamanio < mejor_hueco->tamanio) {
+                mejor_hueco = hueco;
+            }
+        }
+    }
+
+    return mejor_hueco;
+}
+
+t_hueco_de_memoria* buscar_worst_fit(uint32_t tamanio) {
+
+    t_hueco_de_memoria* peor_hueco = NULL;
+
+    for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
+
+        t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
+
+        // si entra
+        if (hueco->tamanio >= tamanio) {
+
+            // primer candidato
+            if (peor_hueco == NULL) {
+                peor_hueco = hueco;
+            }
+
+            // mejor candidato (se busca el hueco mas grande)
+            else if (hueco->tamanio > peor_hueco->tamanio) {
+                peor_hueco = hueco;
+            }
+        }
+    }
+
+    return peor_hueco;
 }
 
 // busco el memory stick correspondiente a una direccion logica global, comparando la direccion con el 
@@ -170,7 +252,7 @@ t_memory_stick* buscar_stick(uint32_t direccion_global) {
     }
     return NULL;
 }
-
+/*
 //recibo el tamaño del Memory Stick que se conectò
 //ya no hace falta con lo que hizo marcos pero igual lo dejo xd
 uint32_t recibir_tamanio_ms(int socket) {
@@ -180,7 +262,7 @@ uint32_t recibir_tamanio_ms(int socket) {
     destruir_buffer(&buffer);
     return tamanio;
 }
-
+*/
 // Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
 void avisar_tamanio_total(int socket_kernel_scheduler) {
     //preferi q inicie en 0 y calcule en funcion de los memory sticks conectados, asi no tengo q estar sumando y restando cada vez q se conecta o desconecta un memory stick.

@@ -82,6 +82,12 @@ void enviar_instruccion(int socket, Paquete* paquete);
 //actualizo el contexto de ejecucion del proceso en el diccionario de procesos del Kernel Memory con el contexto actualizado recibido por la CPU
 void actualizar_contexto(Paquete* paquete);
 
+//Algoritmos de asignacion de segmentos en memoria virtual, recibe el tamaño del segmento a asignar 
+t_hueco_de_memoria* buscar_best_fit(uint32_t tamanio);
+
+t_hueco_de_memoria* buscar_worst_fit(uint32_t tamanio);
+
+
 //-----------------LECTURA/ESCRITURA--------------------------//
 
 // ESCRITURA DE DATOS EN MEMORIA
