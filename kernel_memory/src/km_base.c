@@ -375,6 +375,15 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             free(hueco_elegido);
         }
     }
+
+    // No hay huecos disponibles. Evaluamos si podemos compactar.
+    else {
+        // Debo evaluar si la memoria total libre es suficiente
+        //Si lo es, entonces debemos compactar
+        // Si no lo es, entonces no se puede crear el segmento por falta de memoria
+        //... en cualquier caso me conviene modificar la firma de esta funcion para que
+        // retorne un resultado indicando que fue lo que paso.
+    }
 }
 
 
