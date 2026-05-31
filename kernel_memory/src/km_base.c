@@ -426,6 +426,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     // Validar que pasa si el segmento no existe
     if(segmento_a_eliminar == NULL){
         log_error(logger, "Error en eliminar segmento: No se encontró en PID %u el segmento ID %u solicitado",pid, id_segmento)
+        return false;
     }
 
     // Guardar los datos del segmento y eliminarlo de la tabla
