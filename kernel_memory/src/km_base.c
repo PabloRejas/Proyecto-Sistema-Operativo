@@ -406,8 +406,25 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
      if (proceso == NULL) {
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-        return ALLOC_ERROR_PID_NOT_FOUND;
+        return false;
     }
+
+    // Buscar el segmento de la lista de segmentos
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+    t_segmento segmento_a_eliminar = NULL;
+    int index_a_eliminar;
+
+    for(int i = 0; i < list_size(tabla); i++){
+        t_segmento* segmento_iterado = list_get(tabla, i);
+        if(segmento_iterado->id_segmento == id_segmento){
+            segmento_a_eliminar = segmento_iterado;
+            index_a_eliminar = i;
+            break;
+        }
+    }
+
+ 
+    
 
     return true;
 }
