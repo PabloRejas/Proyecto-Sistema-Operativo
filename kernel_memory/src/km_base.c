@@ -411,7 +411,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
     // Buscar el segmento de la lista de segmentos
     t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
-    t_segmento segmento_a_eliminar = NULL;
+    t_segmento* segmento_a_eliminar = NULL;
     int index_a_eliminar;
 
     for(int i = 0; i < list_size(tabla); i++){
@@ -423,6 +423,14 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
         }
     }
 
+    // Validar que pasa si el segmento no existe
+
+    // Guardar los datos del segmento y eliminarlo de la tabla
+    uint32_t base_global = segmento_a_eliminar->base;
+    uint32_t tamanio = segmento_a_eliminar->limite;
+
+    list_remove(tabla, index_a_eliminar);
+    free(segmento_a_eliminar);
  
     
 
