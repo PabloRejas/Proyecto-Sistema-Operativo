@@ -342,6 +342,19 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
         return;
     }
+
+    // Buscamos el hueco libre (BEST/WORST FIT).
+    char* estrategia = config_get_string_value(config, "ALLOCATION_STRATEGY");
+    t_hueco_de_memoria* hueco_elegido = NULL;
+
+    if (strcmp(estrategia, "BEST") == 0) {
+        hueco_elegido = buscar_best_fit(tamanio);
+    } else if (strcmp(estrategia, "WORST") == 0) {
+        hueco_elegido = buscar_worst_fit(tamanio);
+    } else {
+        log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
+        return;
+    }
 }
 
 
