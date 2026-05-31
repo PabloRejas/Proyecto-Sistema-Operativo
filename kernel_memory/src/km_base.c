@@ -398,6 +398,20 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     }
 }
 
+bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
+    // Buscar el proceso
+    char* key = string_itoa(pid);
+    t_proceso* proceso = dictionary_get(procesos, key);
+    free(key);
+
+     if (proceso == NULL) {
+        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        return ALLOC_ERROR_PID_NOT_FOUND;
+    }
+
+    return true;
+}
+
 
 
 

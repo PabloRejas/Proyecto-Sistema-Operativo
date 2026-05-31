@@ -119,7 +119,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler);
 t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
 
 //elimino un segmento de un proceso dado su PID y el ID del segmento a eliminar, lo elimino de la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
-void eliminar_segmento(uint32_t pid, uint32_t id_segmento);
+bool eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 
 //Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
