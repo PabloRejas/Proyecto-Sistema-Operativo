@@ -425,7 +425,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
     // Validar que pasa si el segmento no existe
     if(segmento_a_eliminar == NULL){
-        log_error(logger, "Error en eliminar segmento: No se encontró en PID %u el segmento ID %u solicitado",pid, id_segmento)
+        log_error(logger, "Error en eliminar segmento: No se encontró en PID %u el segmento ID %u solicitado",pid, id_segmento);
         return false;
     }
 
@@ -445,7 +445,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     // consolidar y loggear
     consolidar_huecos();
 
-    log_info("logger", "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
+    log_info(logger, "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
     
     return true;
 }
