@@ -399,6 +399,14 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
 }
 
 bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
+    /**
+     * Posible proble en la concurrencia en la lista global hueco de memorias
+     * TODO: Agregar semaforos para garantizar la concurrencia del recurso compartido
+     * 
+     * Existe la funcion de commons void * 	list_remove_by_condition (t_list *self, bool(*condition)(void *))
+     * Que remueve el primer elemento de la lista que haga que condition devuelva true.
+     * TODO: Refactor en la busqueda del hueco_a_eliminar usando las commons 
+     */
     // Buscar el proceso
     char* key = string_itoa(pid);
     t_proceso* proceso = dictionary_get(procesos, key);
