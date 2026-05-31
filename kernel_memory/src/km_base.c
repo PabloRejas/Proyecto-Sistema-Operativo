@@ -332,7 +332,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
     destruir_buffer(&paquete.payload);
 }
 
-void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
     // Buscar el proceso en el diccionario de procesos.
     char* key = string_itoa(pid);
     t_proceso* proceso = dictionary_get(procesos, key);
@@ -340,7 +340,7 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
 
     if (proceso == NULL) {
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-        return;
+        return ALLOC_ERROR_PID_NOT_FOUND;
     }
 
     // Buscamos el hueco libre (BEST/WORST FIT).
@@ -353,7 +353,7 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
         hueco_elegido = buscar_worst_fit(tamanio);
     } else {
         log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
-        return;
+        return ALLOC_STRATEGY_NOT_FOUND;
     }
 
     // Asignar el segmento al proceso.
@@ -374,10 +374,20 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
             list_remove(t_hueco_de_memorias, list_index_of(t_hueco_de_memorias, hueco_elegido));
             free(hueco_elegido);
         }
+        log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
+        return ALLOC_OK;
     }
 
-    // No hay huecos disponibles. Evaluamos si podemos compactar.
+    // No hay huecos disponibles. Evaluamos si podemos compactar o falta memoria.
     else {
+        uint32_t total_libre = memoria_total_libre();
+        if (total_libre >= tamanio) {
+            log_info(logger, "## PID %u - MEM_ALLOC ID: %u requiere compactacion. (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+            return ALLOC_NEED_COMPACTION;
+        } else {
+            log_error("## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+            return ALLOC_OUT_OF_MEMORY;
+        }
         // Debo evaluar si la memoria total libre es suficiente
         //Si lo es, entonces debemos compactar
         // Si no lo es, entonces no se puede crear el segmento por falta de memoria

@@ -53,6 +53,14 @@ typedef struct {
     t_list* instrucciones; // la lista de instrucciones del proceso
 }t_proceso;
 
+typedef enum {
+    ALLOC_OK, // Segmento asignado correctamente
+    ALLOC_NEED_COMPACTION, // Sin espacio contiguo, pero si total (Requiere compactación)
+    ALLOC_OUT_OF_MEMORY, // Sin espacio suficiente total
+    ALLOC_ERROR_PID_NOT_FOUND, // No se encontró el PID del proceso
+    ALLOC_STRATEGY_NOT_FOUND // Estrategia de asignación no reconocida
+} t_alloc_result;
+
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~DECLARACION/FIRMA DE FUNCIONES  +~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 //   CREA UN PROCESO 
@@ -108,7 +116,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler);
 //~~~~~~~~~~~~~~~~~~~~~~~CREACION DE SEGMENTO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 //creo un segmento para un proceso dado su PID, el ID del segmento y su tamaño, calculo la base global del segmento a crear, lo agrego a la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
-void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
+t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
 
 //elimino un segmento de un proceso dado su PID y el ID del segmento a eliminar, lo elimino de la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
 void eliminar_segmento(uint32_t pid, uint32_t id_segmento);
