@@ -332,6 +332,18 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
     destruir_buffer(&paquete.payload);
 }
 
+void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+    // Buscar el proceso en el diccionario de procesos.
+    char* key = string_itoa(pid);
+    t_proceso* proceso = dictionary_get(procesos, key);
+    free(key);
+
+    if (proceso == NULL) {
+        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        return;
+    }
+}
+
 
 void actualizar_contexto(Paquete* paquete){
     //leo el PID del buffer
