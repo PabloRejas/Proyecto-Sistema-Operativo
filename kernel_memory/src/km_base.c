@@ -376,7 +376,9 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
             hueco_elegido->tamanio -= tamanio;
         } else {
             // calza perfecto
-            list_remove(t_hueco_de_memorias, list_index_of(t_hueco_de_memorias, hueco_elegido));
+
+            list_remove_element(t_hueco_de_memorias, hueco_elegido);
+    
             free(hueco_elegido);
         }
         log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
@@ -395,6 +397,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         }
     }
 }
+
+
 
 
 void actualizar_contexto(Paquete* paquete){
