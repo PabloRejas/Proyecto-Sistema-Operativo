@@ -355,6 +355,26 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
         log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
         return;
     }
+
+    // Asignar el segmento al proceso.
+    if(hueco_elegido != NULL) {
+        t_segmento* nuevo_segmento = malloc(sizeof(t_segmento));
+        nuevo_segmento->id_segmento = id_segmento;
+        nuevo_segmento->base = hueco_elegido->base;
+        nuevo_segmento->limite = tamanio;
+
+        list_add(proceso->contexto_de_ejecucion->tabla_segmentos, nuevo_segmento);
+
+        // Actualizar el hueco elegido
+        if (hueco_elegido->tamanio > tamanio) {
+            hueco_elegido->base += tamanio;
+            hueco_elegido->tamanio -= tamanio;
+        } else {
+            // calza perfecto
+            list_remove(t_hueco_de_memorias, list_index_of(t_hueco_de_memorias, hueco_elegido));
+            free(hueco_elegido);
+        }
+    }
 }
 
 
