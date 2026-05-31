@@ -432,8 +432,17 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     list_remove(tabla, index_a_eliminar);
     free(segmento_a_eliminar);
  
-    
+    // Crear un hueco libre en la memoria global con el espacio liberado
+    t_hueco_de_memoria* nuevo_hueco = malloc(sizeof(t_hueco_de_memoria));
+    nuevo_hueco->base = base_global;
+    nuevo_hueco->tamanio = tamanio;
+    list_add(t_hueco_de_memorias, nuevo_hueco);
 
+    // consolidar y loggear
+    consolidar_huecos();
+
+    log_info("logger", "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
+    
     return true;
 }
 
