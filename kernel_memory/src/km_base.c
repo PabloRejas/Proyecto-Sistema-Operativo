@@ -143,36 +143,80 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     stick->tamanio = tamanio;
     stick->base_global = calcular_base_global(tamanio);
     
+    list_add(memory_sticks, stick);
+
+    
+    t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+
+    hueco->base = stick->base_global;
+    hueco->tamanio = tamanio;
+    
+    //añado el hueco a la lista de huecos de memoria disponibles
+    list_add(t_hueco_de_memorias, hueco);
+    
+    //verifico si hay huecos contiguos 
+    consolidar_huecos();
+
+   
+    log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
+}
+
+
     // =========================
     // MANEJO DE HUECOS
     // =========================
+//ordena la lista de huecos por su base global, de menor a mayor para facilitar la consolidacion de huecos contiguos
+bool ordenar_por_base_huecos(void* baseMS1, void* baseMS2){
+    t_hueco_de_memoria* hueco1 = baseMS1;
+    t_hueco_de_memoria* hueco2 = baseMS2;
 
-    // si es el primer stick, se asigna el hueco con el tamaño total del stick
+    return hueco1->base < hueco2->base;
+}
 
-    if (list_is_empty(t_hueco_de_memorias)) {
+//en el caso que los huecos sean contiguos, los une en uno solo
+void consolidar_huecos(){
 
-        t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+    //si hay menos de 2 huecos, no hay nada que consolidar y comparar
+    if(list_size(t_hueco_de_memorias) < 2)
+    return;
 
-        hueco->base = 0;
+    // ordenar por base global para asegurar que los huecos estén en orden y así poder comparar cada hueco con el siguiente para ver si son contiguos
+    list_sort(t_hueco_de_memorias, ordenar_por_base_huecos);
 
-        hueco->tamanio = tamanio;
+    int i = 0;
 
-        list_add(t_hueco_de_memorias, hueco);
+    while(i < list_size(t_hueco_de_memorias) - 1)
+    {
+        //obtengo un hueco y su siguiente
+        t_hueco_de_memoria* hueco_actual = list_get(t_hueco_de_memorias, i);
+        t_hueco_de_memoria* hueco_siguiente = list_get(t_hueco_de_memorias, i + 1);
+
+        //calculo el fin del hueco actual (base + tamaño) para compararlo con la base del siguiente hueco y ver si son contiguos
+        uint32_t fin_actual = hueco_actual->base + hueco_actual->tamanio;
+
+        // son contiguos osea que luego del final del hueco actual, empieza el siguiente hueco
+        if(fin_actual == hueco_siguiente->base)
+        {
+            //expando el hueco actual sumandole el tamaño del siguiente hueco
+            hueco_actual->tamanio += hueco_siguiente->tamanio;
+            
+            //remuevo el siguiente hueco de la lista, ya que ahora el hueco actual lo incluye
+            list_remove(t_hueco_de_memorias, i + 1);
+
+            // libero su memoria
+            free(hueco_siguiente);
+
+            // NO incremento i porque quiero comparar el hueco actual ya expandido con el siguiente, por si hay mas huecos contiguos que se puedan seguir consolidando en uno solo
+            //itera devuelta sobre el mismo hueco ya expandido
+        }
+
+        //como no eran contiguos, itero con el siguiente hueco
+        else
+        {
+            
+            i++;
+        }
     }
-
-    // ya había memory sticks registrados, entonces amplio el ùltimo hueco registrado
-    else {
-
-        // extender último hueco
-        t_hueco_de_memoria* ultimo_hueco = list_get(t_hueco_de_memorias, list_size(t_hueco_de_memorias) - 1);
-
-        ultimo_hueco->tamanio += tamanio;
-    }
-
-    list_add(memory_sticks, stick);
-
-
-    log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
 
 //calculo la direccion base del memory stick respecto a la suma de los demas memory sticks ya registrados (podria haber una mejor forma pero K.I.S.S) :O
@@ -185,8 +229,10 @@ uint32_t calcular_base_global(uint32_t nuevo_tamanio) {
     }
     return base;
 }
-///////// ALGORITMOS DE ASIGNACION DE SEGMENTOS EN MEMORIA VIRTUAL
 
+///////// ALGORITMOS DE ASIGNACION DE SEGMENTOS EN MEMORIA REAL ///////////////
+
+//busco el hueco mas chico donde entre el segmento
 t_hueco_de_memoria* buscar_best_fit(uint32_t tamanio) {
 
     t_hueco_de_memoria* mejor_hueco = NULL;
@@ -213,6 +259,7 @@ t_hueco_de_memoria* buscar_best_fit(uint32_t tamanio) {
     return mejor_hueco;
 }
 
+//busco el hueco mas grande donde entre el segmento
 t_hueco_de_memoria* buscar_worst_fit(uint32_t tamanio) {
 
     t_hueco_de_memoria* peor_hueco = NULL;
@@ -285,6 +332,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
     destruir_buffer(&paquete.payload);
 }
 
+
 void actualizar_contexto(Paquete* paquete){
     //leo el PID del buffer
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
@@ -330,7 +378,12 @@ u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
     return 0;
 }
 
-//LIBERACION DE MEMORIA
+///////////////////////LIBERACION DE MEMORIA/////////////////////
+
+//libera la memoria de una instruccion pasada por parametro
+void liberar_instruccion(void* instruccion){
+    free(instruccion);
+}
 
 //libera toda la memoria ocupada por un proceso
 void destruir_proceso(void* p) {
@@ -342,9 +395,6 @@ void destruir_proceso(void* p) {
     t_proceso* proceso = (t_proceso*) p;
     free(proceso->path_instrucciones);
 
-    void liberar_instruccion(void* instruccion) {
-        free(instruccion);
-    }
     list_destroy_and_destroy_elements(proceso->instrucciones, liberar_instruccion);
 
     // liberar tabla de segmentos (si está vacía igual ok)

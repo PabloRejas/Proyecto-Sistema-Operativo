@@ -82,12 +82,17 @@ void enviar_instruccion(int socket, Paquete* paquete);
 //actualizo el contexto de ejecucion del proceso en el diccionario de procesos del Kernel Memory con el contexto actualizado recibido por la CPU
 void actualizar_contexto(Paquete* paquete);
 
-//Algoritmos de asignacion de segmentos en memoria virtual, recibe el tamaño del segmento a asignar 
+//Algoritmos de asignacion de segmentos en memoria real, recibe el tamaño del segmento a asignar 
 t_hueco_de_memoria* buscar_best_fit(uint32_t tamanio);
 
 t_hueco_de_memoria* buscar_worst_fit(uint32_t tamanio);
 
+//en el caso que los huecos sean contiguos, los une en uno solo
+//FUNCION MUY IMPORTANTE, se debe llamar cada vez que se libera un segmento o se registra un nuevo Memory Stick, para mantener la lista de huecos de memoria actualizada y consolidada, evitando fragmentacion externa
+void consolidar_huecos(); 
 
+//ordena la lista de huecos por su base global, de menor a mayor para facilitar la consolidacion de huecos contiguos
+bool ordenar_por_base_huecos(void* baseMS1, void* baseMS2);
 //-----------------LECTURA/ESCRITURA--------------------------//
 
 // ESCRITURA DE DATOS EN MEMORIA
