@@ -333,6 +333,11 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
 }
 
 t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio){
+    /** 
+     * Puede haber condicion de carrera al modificar la lista global de procesos
+     * TODO: Implementar semaforos para la concurrencia del recurso compartido    
+     */
+    
     // Buscar el proceso en el diccionario de procesos.
     char* key = string_itoa(pid);
     t_proceso* proceso = dictionary_get(procesos, key);
@@ -385,14 +390,9 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
             log_info(logger, "## PID %u - MEM_ALLOC ID: %u requiere compactacion. (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
             return ALLOC_NEED_COMPACTION;
         } else {
-            log_error("## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+            log_error(logger, "## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
             return ALLOC_OUT_OF_MEMORY;
         }
-        // Debo evaluar si la memoria total libre es suficiente
-        //Si lo es, entonces debemos compactar
-        // Si no lo es, entonces no se puede crear el segmento por falta de memoria
-        //... en cualquier caso me conviene modificar la firma de esta funcion para que
-        // retorne un resultado indicando que fue lo que paso.
     }
 }
 
