@@ -498,12 +498,102 @@ u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
      return 0;
 }
 
-//LECTURA DE DATOS EN MEMORIA
-u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio) {
+/**
+ * Buscar Segmento por su ID
+ */
 
-    log_info(logger,"Pedido de lectura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
-     //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
-    return 0;
+/**
+    * @brief Buscar segmento por su ID. 
+    * @param proceso Proceso que tiene en su contexto de ejecucion su tabla de segmentos
+    * @param id_segmento ID del segmento que estamos buscando
+    * @return El segmento encontrado o NULL si no lo encuentra
+*/
+static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento){
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+    for (int i = 0; i < list_size(tabla); i++){
+        t_segmento* segmento_buscado = list_get(tabla, i);
+        if(segmento_buscado->id_segmento == id_segmento){
+            return segmento_buscado;
+        }
+    }
+    return NULL;
+}
+
+//LECTURA DE DATOS EN MEMORIA
+void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bool* seg_fault) {
+    /**
+     * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
+     * TODO: Conectar con Memory Stick para hacerle el pedido de la lectura
+     * TODO: Agregar semaforos para proteger recursos compartidos globales
+     */
+    *seg_fault = false;
+
+    // Buscar el proceso
+    char* key = string_itoa(pid);
+    t_proceso* proceso = dictionary_get(procesos, key);
+    free(key);
+
+    if (proceso == NULL){
+        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        return NULL;
+    }
+
+    // Traduccion de la MMU y validacion SEG_FAULT
+    uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    uint32_t num_segmento = direccion_logica / max_seg_size;
+    uint32_t desplazamiento = direccion_logica % max_seg_size;
+
+    t_segmento* segmento = buscar_segmento(proceso, num_segmento);
+
+    if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
+        log_error(logger, "Error: SEGFAULT en lectura. Dir Lógica: %u, Tamaño: %u", direccion_logica, tamanio);
+        *seg_fault = true;
+        return NULL;
+    }
+
+    uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    void* buffer_resultado = malloc(tamanio);
+    uint32_t bytes_leidos = 0;
+
+    log_info(logger, "## PID: %u - Lectura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
+
+
+    // Algoritmo de fragmentacion y acceso a memory sticks
+    // La fragmentacion es necesaria para identificar cuando una lectura o escritura
+    // sobrepasa los limites fisicos del memory stick.
+    uint32_t dir_actual = dir_fisica_global;
+    uint32_t restante = tamanio;
+
+    while(restante > 0) {
+        t_memory_stick* stick = buscar_stick(dir_actual);
+        if(stick == NULL){
+            log_error(logger, "Error: Dirección física global %u no pertenece a ningun Memory Stick", dir_actual);
+            free(buffer_resultado);
+            *seg_fault = true;
+            return NULL;
+        }
+
+        uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
+        uint32_t a_leer = (restante < disponibles) ? restante : disponibles;
+        uint32_t dir_local = dir_actual - stick->base_global;
+
+        // Enviar solicitud de lectura al memory stick
+        void* fragmento_leido = malloc(a_leer);
+
+        // Mock de lectura
+        // recibir_lectura_ms(stick->socket, dir_actual, a_leer, fragmento_leido);
+        // recv(stick->socket, (uint8_t*)buffer_resultado + bytes_leidos, a_leer, 0);
+        memset((uint8_t*)buffer_resultado + bytes_leidos, 0, a_leer);
+
+        // Copiar los bytes leidos del stick al buffer
+        memcpy((uint8_t*)buffer_resultado + bytes_leidos, fragmento_leido, a_leer);
+        free(fragmento_leido);
+
+        bytes_leidos += a_leer;
+        dir_actual += a_leer;
+        restante -= a_leer;
+    }
+    return buffer_resultado;
 }
 
 ///////////////////////LIBERACION DE MEMORIA/////////////////////

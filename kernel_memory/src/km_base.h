@@ -107,7 +107,8 @@ bool ordenar_por_base_huecos(void* baseMS1, void* baseMS2);
 u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
 
 //LECTURA DE DATOS EN MEMORIA
-u_int64_t leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
+// Retorna un puntero mallocado con los bytes que se leyeron o null si hubo SEG_FAULT
+void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bool* seg_fault);
 
 
 //Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
