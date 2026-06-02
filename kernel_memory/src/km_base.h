@@ -104,7 +104,8 @@ bool ordenar_por_base_huecos(void* baseMS1, void* baseMS2);
 //-----------------LECTURA/ESCRITURA--------------------------//
 
 // ESCRITURA DE DATOS EN MEMORIA
-u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
+// Retorna true si se pudo escribir correctamente o false si hubo SEG_FAULT
+bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_escribir, uint32_t tamanio);
 
 //LECTURA DE DATOS EN MEMORIA
 // Retorna un puntero mallocado con los bytes que se leyeron o null si hubo SEG_FAULT

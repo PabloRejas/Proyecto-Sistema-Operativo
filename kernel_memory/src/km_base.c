@@ -491,11 +491,68 @@ uint32_t memoria_total_libre() {
 }
 
 // ESCRITURA DE DATOS EN MEMORIA
-u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
-    //TO DO IMPLEMENTACION (esta funcion alcanza para el 1er checkpoint)
-    log_info(logger, "Pedido de escritura - Direccion lógica: %u - Tamaño: %u bytes", direccion_logica, tamanio);
-     return 0;
+bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_escribir, uint32_t tamanio) {
+    /**
+     * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
+     * TODO: Conectar con Memory Stick para hacerle el pedido de la escritura
+     * TODO: Agregar semaforos para proteger recursos compartidos globales (lista de procesos, lista de huecos de memoria, lista de memory sticks)
+     */
+
+
+    // Buscar el proceso
+    char* key = string_itoa(pid);
+    t_proceso* proceso = dictionary_get(procesos, key);
+    free(key);
+
+    if (proceso == NULL){
+        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        return false;
+    }
+
+    // Traduccion de la MMU
+    uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    uint32_t num_segmento = direccion_logica / max_seg_size;
+    uint32_t desplazamiento = direccion_logica % max_seg_size;
+
+    t_segmento* segmento = buscar_segmento(proceso, num_segmento);
+
+    // Validacion SEG_FAULT
+    if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
+        log_error(logger, "Error: SEGFAULT en escritura de proceso %u. Dir Lógica: %u, Tamaño: %u", pid, direccion_logica, tamanio);
+        return false;
+    }
+
+    uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    uint32_t bytes_escritos = 0;
+
+    log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
+
+    // Algoritmo de fragmentacion y acceso a memory sticks
+    uint32_t dir_actual = dir_fisica_global;
+    uint32_t restante = tamanio;
+
+    while(restante > 0) {
+        t_memory_stick* stick = buscar_stick(dir_actual);
+        if(stick == NULL){
+            log_error(logger, "Error: Dirección física global %u no pertenece a ningun Memory Stick", dir_actual);
+            return false;
+        }
+
+        uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
+        uint32_t a_escribir = (restante < disponibles) ? restante : disponibles;
+        uint32_t dir_local = dir_actual - stick->base_global;
+
+        // Enviar solicitud de escritura al memory stick
+        // Mock de escritura
+        // enviar_escritura_ms(stick->socket, dir_local, a_escribir, (uint8_t*)bytes_a_escribir + bytes_escritos);
+        // esperar_confirmacion_ms(stick->socket);
+
+        bytes_escritos += a_escribir;
+        dir_actual += a_escribir;
+        restante -= a_escribir;
+    }
+    return true;
 }
 
 /**
@@ -595,6 +652,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
     }
     return buffer_resultado;
 }
+
 
 ///////////////////////LIBERACION DE MEMORIA/////////////////////
 
