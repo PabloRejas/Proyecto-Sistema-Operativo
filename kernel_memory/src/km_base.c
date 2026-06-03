@@ -6,6 +6,9 @@ t_list* t_hueco_de_memorias;
 uint32_t memoria_total;
 Paquete paquete;
 
+// Prototipos
+static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento);
+
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
 t_proceso* crear_proceso(uint32_t pid, char* path) {
@@ -693,4 +696,95 @@ void destruir_memory_stick(void* stick) {
     //libera la memoria asignada al Memory Stick
     free(memory_stick->memoria_asignada);
     free(memory_stick);
+}
+
+/**
+ * Funcion para comparar segmentos de menor a mayor
+ */
+static bool ordenar_segmentos_por_base(void* s1, void* s2){
+    return ((t_segmento*)s1)->base < ((t_segmento*)s2)->base;
+}
+
+static t_list* _lista_segmentos_temporal;
+/**
+ * Funcion auxiliar para juntar todos los segmentos activos de una lista
+ */
+static void _recolectar_segmentos_diccionario(char* key, void* value){
+    t_proceso* proceso = (t_proceso*) value;
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+
+    for (int i = 0; i < list_size(tabla); i++){
+        list_add(_lista_segmentos_temporal, list_get(tabla, i));
+    }
+}
+
+/**
+ * Compactacion de la memoria:
+ */
+void realizar_compactacion(void) {
+    /**
+     * TODO: Consultar si los segmentos NO pueden compartirse por dos procesos distintos
+     * TODO: Implementar como voy a mover los datos fisicos en los memory sticks
+     * TODO: Implementar mutex que modifican estructuras globales (lista global de huecos de memoria)
+     */
+    log_info(logger, "## Iniciando compactacion fisica de memoria... ");
+
+    t_list* segmentos_activos = list_create();
+
+    // Setear la lista acumuladora
+    _lista_segmentos_temporal = segmentos_activos;
+
+    dictionary_iterator(procesos, _recolectar_segmentos_diccionario);
+
+    // Ordenar los segmentos de menor a mayor base fisica global
+    list_sort(segmentos_activos, ordenar_segmentos_por_base);
+
+    // Compactar los segmentos de forma contigua hacia la izquierda
+    // Asumimos primer proxima base libre en la posicion 0
+    uint32_t proxima_base_libre = 0;
+
+    for (int i = 0; i < list_size(segmentos_activos); i++){
+        t_segmento* segmento = list_get(segmentos_activos, i);
+
+        if(segmento->base > proxima_base_libre){
+            // Como el segmento esta mas adelante que la proxima base libre
+            // Lo muevo a la base libre
+            log_info(logger, "## Compactacion: Desplazando segmento ID %u de base %u a base %u (tamaño %u)", segmento->id_segmento, segmento->base, proxima_base_libre, segmento->limite);
+
+            // Mover fisicamente los datos
+
+            // Actualizo la base del segmento
+            segmento->base = proxima_base_libre; 
+        }
+
+        // Actualizo la proxima base libre
+        proxima_base_libre += segmento->limite;
+    }
+
+    // Liberar la lista temporal
+    list_destroy(segmentos_activos);
+
+    // Reconstruir la lista global de huecos libres
+    // Primero debo limpiar todos los huecos anteriores que estaban fragmentados
+    list_clean_and_destroy_elements(t_hueco_de_memorias, free);
+
+    // Creo el hueco libre unificado si es que queda espacio
+    uint32_t tam_libre_total = memoria_total - proxima_base_libre;
+
+    if(tam_libre_total > 0){
+        t_hueco_de_memoria* gran_hueco = malloc(sizeof(t_hueco_de_memoria));
+        gran_hueco->base = proxima_base_libre;
+        gran_hueco->tamanio = tam_libre_total;
+        list_add(t_hueco_de_memorias, gran_hueco);
+
+        log_info(logger, "## Compactacion: Gran hueco libre consolidado en base %u de tamaño %u", proxima_base_libre, tam_libre_total);
+    }
+
+    // Aplicar el retardo delay de la configuracion
+    int delay = config_get_int_value(config, "COMPACTION_DELAY");
+    if(delay > 0){
+        usleep(delay * 1000);
+    }
+
+    log_info(logger, "## Compactacion de memoria finalizada");
 }

@@ -126,6 +126,9 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 //Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
 
+//-----------------FUNCIONES PARA LA COMPACTACION------------------------//
+void realizar_compactacion(void);
+
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 
 //Liberacion de memoria de un proceso
