@@ -21,7 +21,7 @@ typedef enum{
  // ----------------- CHECKPOINT 2 --------------------
     ENVIAR_PID,
     DEVOLVER_PID,
-    FIN_QUANTUM,
+    FIN_QUANTUM, // INTERRUPCION
 
     SOLICITAR_CONTEXTO,
     ENVIAR_CONTEXTO,
@@ -36,10 +36,11 @@ typedef enum{
     SYSCALL_MUTEX_LOCK,
     SYSCALL_MUTEX_UNLOCK,
     SYSCALL_EXIT,
-    SYSCALL_MEM,
+    SYSCALL_MEM_ALLOC,
+    SYSCALL_MEM_FREE,
     SYSCALL_INIT_PROC,
 
-    IO_FINALIZADA,
+    IO_FINALIZADA, // INTERRUPCION
 
     PEDIDO_COMPACTACION,
     FIN_COMPACTACION,
@@ -49,7 +50,13 @@ typedef enum{
     OP_ESCRIBIR_MEMORY_STICK,
     OP_LEER_MEMORY_STICK,
 
-    MEMORIA_CORRUPTA //debido a que se desconectó un Memory Stick en ejecución
+    MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución // INTERRUPCION??
+
+    // Marcos: tal vez??
+    // ¿Cuáles son las interrupciones?
+    //CHECK_INTERRUPT,
+    //RTA_CHECK_INTERRUPT,
+    //INTERRUPT,
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
