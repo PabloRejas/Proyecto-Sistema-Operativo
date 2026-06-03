@@ -699,6 +699,63 @@ void destruir_memory_stick(void* stick) {
 }
 
 /**
+ * Copoa Bytes directamente de una direccion fisica global a otra
+ */
+static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_global, uint32_t tamanio){
+    if( origen_global == destino_global || tamanio == 0) return;
+
+    // Reservar buffer temporal para almacenar los bytes
+    void* buffer = malloc(tamanio);
+
+    // Leer los bytes simulando la lectura fragmentada
+    uint32_t dir_act = origen_global;
+    uint32_t rest = tamanio;
+    uint32_t leidos = 0;
+
+    while( rest > 0 ) {
+        t_memory_stick* stick = buscar_stick(dir_act);
+        uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
+        uint32_t a_leer =  (rest < disp) ? rest : disp;
+        uint32_t dir_local = dir_act - stick->base_global;
+
+        /**
+         * TODO: Implementar comunicacion con socket
+         */
+        void* temporal = malloc(a_leer);
+        // recibir_de_socket(stick->socket, dir_local, temporal);
+
+        memcpy((uint8_t*)buffer + leidos, temporal, a_leer);
+        free(temporal);
+        leidos += a_leer;
+        dir_act += a_leer;
+        rest -= a_leer;
+    }
+
+    // Escribir bytes en la direccion destino
+    dir_act = destino_global;
+    rest = tamanio;
+    uint32_t escritos = 0;
+    while ( rest > 0 ) {
+        t_memory_stick* stick = buscar_stick(dir_act);
+        uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
+        uint32_t a_escribir = (rest < disp) ? rest : disp;
+        uint32_t dir_local = dir_act - stick->base_global;
+
+        /**
+         * TODO: Implementar comunicacion con socket
+         */
+        // enviar_a_socket(stick->socket, dir_local, a_escribir, (uint8_t*)buffer + escritos);
+
+        escritos += a_escribir;
+        dir_act += a_escribir;
+        rest -= a_escribir;
+    }
+
+    free(buffer);
+
+}
+
+/**
  * Funcion para comparar segmentos de menor a mayor
  */
 static bool ordenar_segmentos_por_base(void* s1, void* s2){
@@ -746,12 +803,14 @@ void realizar_compactacion(void) {
     for (int i = 0; i < list_size(segmentos_activos); i++){
         t_segmento* segmento = list_get(segmentos_activos, i);
 
-        if(segmento->base > proxima_base_libre){
-            // Como el segmento esta mas adelante que la proxima base libre
-            // Lo muevo a la base libre
+        // Si no esta en la proxima base libre, lo muevo
+        if(segmento->base != proxima_base_libre){
             log_info(logger, "## Compactacion: Desplazando segmento ID %u de base %u a base %u (tamaño %u)", segmento->id_segmento, segmento->base, proxima_base_libre, segmento->limite);
 
-            // Mover fisicamente los datos
+            // Mover fisicamente los datos por red usando la base origen real antes de pisarla
+            copiar_memoria_fisica(segmento->base, proxima_base_libre, segmento->limite);
+
+
 
             // Actualizo la base del segmento
             segmento->base = proxima_base_libre; 
