@@ -210,6 +210,7 @@ while(1){
                 //lucas(26/5): habiia alguien esperando, el primero de la cola  FIFO recbe el mutex y vuelve a READY
                 cambiar_estado_proceso(despertado, ESTADO_READY);
                 agregar_a_ready(despertado);
+                evaluar_desalojo_por_prioridad(despertado);
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);
@@ -242,6 +243,7 @@ while(1){
 
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez
+            evaluar_desalojo_por_prioridad(proceso);
             break;
         }
         /*lucas(26/5): un proceso pide crear un hijo durante su ejecucion (tipo fork())
