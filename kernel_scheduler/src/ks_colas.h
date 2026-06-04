@@ -65,4 +65,9 @@ void registrar_io(char *nombre, int socket_datos);
 
 t_proceso *proceso_en_exec(int id_cpu);
 t_proceso *sacar_de_blocked_por_pid(uint32_t pid);
+
+//lucas(4/6): busca un proceso por PID en TODAS las colas (NEW, READY/CMN, BLOCKED, EXEC)
+t_proceso *buscar_proceso_por_pid(uint32_t pid);
+//lucas(4/6): si el proceso esta en READY-CMN, lo saca de la cola vieja y lo mte en la nueva
+void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior);
 #endif
