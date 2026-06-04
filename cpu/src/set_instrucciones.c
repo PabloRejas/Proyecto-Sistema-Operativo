@@ -136,8 +136,16 @@ void instruccion_copy_mem(char **operandos) { }
 
 /* ~~~~~~~~~~~~~~~~~~~~ SYSCALLS ~~~~~~~~~~~~~~~~~~~~ */
 
+/*lucas(4/6):te toque las syscalls de aca,  estabas haciendo "Paquete paq = { .operacion = X };" 
+y el payload quedaba en NULL,entonces cuando hacias buffer_agregar_uint32 no se agregaba nada 
+y enviar_paquete mandaba nada xd
+te lo cambie a "crear_paquete(&paq, X);" q por dentro inicializa bien el buffer
+lo cache probando los SYSCALL_MEM_ALLOC/FREE en KS, estaba re trabado pensando q era el codigo de KS y al final era esto
+te lo aplique en las 6 syscalls del archivo (mutex, mem_alloc, mem_free, io, init_proc, exit), abajo te las marque*/
+
 static void operacion_mutex(const op_code operacion, const char *nombre_mutex) {
-    Paquete paq = { .operacion = operacion };
+    Paquete paq;
+    crear_paquete(&paq, operacion);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_string(&paq.payload, nombre_mutex);
@@ -156,9 +164,10 @@ void syscall_mutex_unlock(char **operandos) {
 
 void syscall_mem_alloc(char **operandos) {
     uint32_t id_segmento = strtoull(operandos[0], NULL, 10);
-    uint32_t tamanio     = strtoull(operandos[0], NULL, 10);
+    uint32_t tamanio     = strtoull(operandos[1], NULL, 10);
 
-    Paquete paq = { .operacion = SYSCALL_MEM_ALLOC };
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_MEM_ALLOC);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_uint32(&paq.payload, id_segmento);
@@ -168,7 +177,8 @@ void syscall_mem_alloc(char **operandos) {
 }
 void syscall_mem_free(char **operandos) {
     uint32_t id_segmento = strtoull(operandos[0], NULL, 10);
-    Paquete paq = { .operacion = SYSCALL_MEM_FREE };
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_MEM_FREE);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_uint32(&paq.payload, id_segmento);
@@ -177,7 +187,8 @@ void syscall_mem_free(char **operandos) {
 }
 
 static void pedir_io(const char *dispositivo, uint32_t argumento) {
-    Paquete paq = { .operacion = SYSCALL_IO };
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_IO);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_string(&paq.payload, dispositivo);
@@ -204,7 +215,8 @@ void syscall_init_proc(char **operandos) {
     char *path_instrucciones = operandos[0];
     uint32_t prioridad = strtoull(operandos[1], NULL, 10);
 
-    Paquete paq = { .operacion = SYSCALL_INIT_PROC };
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_INIT_PROC);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_string(&paq.payload, path_instrucciones);
@@ -214,7 +226,8 @@ void syscall_init_proc(char **operandos) {
 }
 
 void syscall_exit(char **operandos) {
-    Paquete paq = { .operacion = SYSCALL_EXIT };
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_EXIT);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);

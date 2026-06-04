@@ -52,6 +52,10 @@ typedef enum{
 
     MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución // INTERRUPCION??
 
+    CREAR_SEGMENTO,
+    ELIMINAR_SEGMENTO,
+    RESPUESTA_SEGMENTO,
+
     // Marcos: tal vez??
     // ¿Cuáles son las interrupciones?
     //CHECK_INTERRUPT,

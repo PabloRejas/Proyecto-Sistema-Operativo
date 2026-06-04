@@ -234,6 +234,47 @@ while(1){
             destruir_proceso(proceso);
             break;
         }
+        /*lucas(4/6): la logica es la misma q los otros: leer payload, mandar a KM
+        La diferencia es q aca NO desalojo al proceso (no se bloquea), simplemente le delego el
+        laburo a KM y el proceso sigue ejecutando. Si KM no tiene espacio contiguo, dispara
+        PEDIDO_COMPACTACION q llega como otro paquete y ahi SII se delojan los CPUs*/
+        case SYSCALL_MEM_ALLOC: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            uint32_t id_segmento = buffer_leer_uint32(&paquete.payload);
+            uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
+            (void)id_cpu; //no lo uso porq el proceso sigue ejecutando, no necesito sacar de exec
+
+            log_info(logger, "## (%u) - Solicitó syscall: MEM_ALLOC", pid);
+            /*lucas(4/6): le delego al KM q cree el segmento, KM elige BEST o WORST por lo que vi segun
+            ALLOCATION_STRATEGY del config, si no hay hueco contiguo y la suma alcanza, me manda 
+            PEDIDO_COMPACTACION y reintenta despues xd*/
+            Paquete pedido;
+            crear_paquete(&pedido, CREAR_SEGMENTO);
+            buffer_agregar_uint32(&pedido.payload, pid);
+            buffer_agregar_uint32(&pedido.payload, id_segmento);
+            buffer_agregar_uint32(&pedido.payload, tamanio);
+            enviar_paquete(socket_kernel_memory, &pedido);
+            liberar_paquete(&pedido);
+            break;
+        }
+        case SYSCALL_MEM_FREE: {
+            uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            uint32_t id_segmento = buffer_leer_uint32(&paquete.payload);
+            (void)id_cpu;  //tampoco lo uso, mismo motivo q ALLOC
+
+            log_info(logger, "## (%u) - Solicitó syscall: MEM_FREE", pid);
+
+            //le delego al KM q elimine el segmento
+            Paquete pedido;
+            crear_paquete(&pedido, ELIMINAR_SEGMENTO);
+            buffer_agregar_uint32(&pedido.payload, pid);
+            buffer_agregar_uint32(&pedido.payload, id_segmento);
+            enviar_paquete(socket_kernel_memory, &pedido);
+            liberar_paquete(&pedido);
+            break;
+        }
         //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
         case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
