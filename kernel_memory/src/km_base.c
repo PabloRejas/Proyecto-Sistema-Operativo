@@ -8,6 +8,9 @@ Paquete paquete;
 pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 
+uint32_t tamanio_bloque;
+uint32_t tamanio_swap_total;
+
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
 t_proceso* crear_proceso(uint32_t pid, char* path) {
@@ -381,6 +384,223 @@ uint32_t memoria_total_libre() {
 
     pthread_mutex_unlock(&mutex_memoria);
     return total;
+}
+
+//SWAP Y MANEJO DE MEMORIA VIRTUAL
+
+
+void suspender_proceso(uint32_t pid){
+    char* key = string_itoa(pid);
+
+    t_proceso* proceso =dictionary_get(procesos, key);
+
+    free(key);
+
+    if(proceso == NULL)
+    {
+        log_error(logger,"PID %u inexistente",pid);
+
+        return;
+    }
+
+    t_list* segmentos = proceso->contexto_de_ejecucion->tabla_segmentos;
+
+    for(int i = 0; i < list_size(segmentos); i++){
+        
+        t_segmento* segmento = list_get(segmentos, i);
+
+        if(!segmento->en_swap){
+
+            suspender_segmento(segmento);
+
+        }
+    }
+
+    log_info(logger,"## Proceso %u suspendido", pid);
+}
+
+void suspender_segmento(t_segmento* segmento)
+{
+    segmento->bloques_swap = list_create();
+
+    uint32_t bytes_restantes = segmento->limite;
+
+    uint32_t desplazamiento = 0;
+
+    while(bytes_restantes > 0){
+
+        uint32_t bloque_libre = obtener_bloque_swap_libre();
+
+        t_bloque_swap* bloque = malloc(sizeof(t_bloque_swap));
+
+        bloque->numero_bloque = bloque_libre;
+
+        list_add(segmento->bloques_swap,bloque);
+
+        uint32_t bytes_a_copiar;
+
+        if(bytes_restantes < tamanio_bloque){
+
+            bytes_a_copiar = bytes_restantes;
+        }
+        else{
+            bytes_a_copiar = tamanio_bloque;
+        }
+
+        enviar_bloque_a_swap(bloque_libre,segmento->base + desplazamiento, bytes_a_copiar);
+        
+        //actualizo el desplazamiento y los bytes restantes del segmento, para seguir copiando el resto del segmento en bloques de swap hasta que se complete todo el segmento
+        desplazamiento += bytes_a_copiar;
+
+        bytes_restantes -= bytes_a_copiar;
+    }
+
+    segmento->en_swap = true;
+
+    liberar_segmento_fisico(segmento);
+}
+
+//Copia bytes_a_copiar bytes de memoria física y escribilos en el bloque bloque_libre de SWAP.
+void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uint32_t cantidad_bytes){
+
+    t_memory_stick* stick =buscar_stick(direccion_logica);
+
+    uint32_t base_local = direccion_logica -stick->base_global;
+
+    void* datos = stick->memoria_asignada + base_local;
+
+    Paquete paquete;
+
+    paquete.operacion  = ESCRIBIR_BLOQUE_SWAP;
+
+    crear_buffer(&paquete.payload);
+
+    buffer_agregar_uint32(&paquete.payload,numero_bloque);
+
+    buffer_agregar_uint32(&paquete.payload,cantidad_bytes);
+
+    buffer_agregar(&paquete.payload,datos,cantidad_bytes);
+
+    enviar_paquete(socket_swap,&paquete);
+
+    destruir_buffer(&paquete.payload);
+
+    recibir_ok_swap();
+}
+
+
+void desuspender_proceso(uint32_t pid)
+{
+    char* key = string_itoa(pid);
+
+    t_proceso* proceso = dictionary_get(procesos,key);
+
+    free(key);
+
+    if(proceso == NULL)
+        return;
+
+    t_list* segmentos =proceso->contexto_de_ejecucion->tabla_segmentos;
+
+    for(int i = 0; i < list_size(segmentos); i++){
+
+        t_segmento* segmento =list_get(segmentos, i);
+
+        if(segmento->en_swap)
+        {
+            restaurar_segmento(segmento);
+        }
+    }
+
+    log_info(logger,"## Proceso %u restaurado",pid);
+}
+
+void restaurar_segmento(t_segmento* segmento)
+{
+    asignar_segmento_fisico(segmento);
+
+    uint32_t desplazamiento = 0;
+
+    for(int i = 0;i < list_size(segmento->bloques_swap);i++){
+
+        t_bloque_swap* bloque =list_get(segmento->bloques_swap,i);
+
+        uint32_t bytes_restantes =segmento->limite -desplazamiento;
+
+        uint32_t bytes_a_leer;
+
+        if(bytes_restantes < tamanio_bloque){
+            bytes_a_leer = bytes_restantes;
+        }
+        else{
+            bytes_a_leer = tamanio_bloque;
+        }
+
+        recuperar_bloque_de_swap(bloque->numero_bloque,segmento->base +desplazamiento,bytes_a_leer);
+
+        liberar_bloque_swap(bloque->numero_bloque);
+
+        desplazamiento += bytes_a_leer;
+    }
+
+    list_destroy_and_destroy_elements(segmento->bloques_swap,free);
+
+    segmento->bloques_swap = NULL;
+
+    segmento->en_swap = false;
+}
+
+void recuperar_bloque_de_swap(
+    uint32_t numero_bloque,
+    uint32_t direccion_logica,
+    uint32_t cantidad_bytes)
+{
+    Paquete paquete;
+
+    paquete.operacion = LEER_BLOQUE_SWAP;
+
+    crear_buffer(&paquete.payload);
+
+    buffer_agregar_uint32(&paquete.payload, numero_bloque);
+
+    enviar_paquete(socket_swap,&paquete);
+
+    destruir_buffer(&paquete.payload);
+
+    Paquete respuesta;
+
+    recibir_paquete(socket_swap,&respuesta);
+
+    void* datos = malloc(cantidad_bytes);
+
+    buffer_leer(&respuesta.payload,datos,cantidad_bytes);
+
+    destruir_buffer(&respuesta.payload);
+
+    t_memory_stick* stick =buscar_stick(direccion_logica);
+
+    uint32_t base_local =direccion_logica -stick->base_global;
+
+    memcpy(stick->memoria_asignada +base_local, datos ,cantidad_bytes);
+
+    free(datos);
+}
+
+uint32_t obtener_bloque_swap_libre(){
+    
+    uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
+
+    for(uint32_t i = 0; i < cantidad_bloques; i++)
+    {
+        if(!bitarray_test_bit(bitmap_swap, i))
+        {
+            bitarray_set_bit(bitmap_swap, i);
+
+            return i;
+        }
+    }
+
+    return UINT32_MAX;
 }
 
 // ESCRITURA DE DATOS EN MEMORIA

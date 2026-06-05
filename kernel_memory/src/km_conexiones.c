@@ -2,6 +2,7 @@
 
 //guardo el socket del kernel scheduler para poder avisarle luego que se dispone de mas memoria 
 int socket_kernel_scheduler = -1;
+int socket_swap;
 
 void atender_cliente(int socket_descriptor) {
     Paquete handshake;
@@ -35,10 +36,12 @@ void atender_cliente(int socket_descriptor) {
             break;
         case HANDSHAKE_SWAP:
 
-            uint32_t tamanio_bloque = buffer_leer_uint32(&handshake.payload);
-            uint32_t tamanio_swap = buffer_leer_uint32(&handshake.payload);
+            tamanio_bloque = buffer_leer_uint32(&handshake.payload);
+            tamanio_swap_total = buffer_leer_uint32(&handshake.payload);
 
-            log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u y Tamaño total: %u", tamanio_bloque, tamanio_swap);
+            socket_swap = socket_descriptor;
+
+            log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u y Tamaño total: %u", tamanio_bloque, tamanio_swap_total);
             break;
 
         default:

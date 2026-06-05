@@ -9,14 +9,19 @@
 //variables globales
 extern t_config *config;
 extern int socket_servidor;
+extern int socket_swap;
 extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
 extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 extern pthread_mutex_t mutex_procesos;
 extern pthread_mutex_t mutex_memoria; // cubre tanto huecos como sticks (siempre se tocan juntos)
+extern uint32_t tamanio_bloque; //del swap
+extern uint32_t tamanio_swap_total;
 //estructuras del Kernel Memory 
 extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
+//se manejo los bloques de swap como un bitmap, donde cada bit representa un bloque de swap, y su valor indica si el bloque está libre (0) o ocupado (1)
+t_bitarray* bitmap_swap;
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 
@@ -34,6 +39,8 @@ typedef struct {
     uint32_t id_segmento;
     uint32_t base; 
     uint32_t limite;  //el tamaño del segmento, la ultima direccion la obtengo como base + limite -1
+    bool en_swap;             // true cuando está suspendido
+    t_list* bloques_swap;  // bloque asignado por swap (válido si en_swap == true)
 }t_segmento;
 
 // los registros del proceso
@@ -116,6 +123,26 @@ void eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 
 //Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
+
+//-----------FUNCIONES DE SWAPPING Y MANEJO DE MEMORIA VIRTUAL---------------//
+
+void suspender_segmento(t_segmento* segmento);
+
+void restaurar_segmento(t_segmento* segmento);
+
+void enviar_bloque_a_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
+
+void recuperar_bloque_de_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
+
+void liberar_segmento_fisico(t_segmento* segmento);
+
+void asignar_segmento_fisico(t_segmento* segmento);
+
+void liberar_bloque_swap(uint32_t numero_bloque);
+
+void recibir_ok_swap(void);
+
+uint32_t obtener_bloque_swap_libre(void);
 
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 
