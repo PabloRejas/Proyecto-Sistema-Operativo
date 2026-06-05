@@ -126,22 +126,33 @@ uint32_t memoria_total_libre();
 
 //-----------FUNCIONES DE SWAPPING Y MANEJO DE MEMORIA VIRTUAL---------------//
 
+// Suspende un segmento, copia su contenido a SWAP bloque por bloque
+// y luego libera el espacio ocupado en memoria principal.
 void suspender_segmento(t_segmento* segmento);
 
+// Restaura un segmento suspendido, reserva espacio en memoria principal
+// y recupera su contenido desde SWAP.
 void restaurar_segmento(t_segmento* segmento);
 
+// Envía una cantidad de bytes desde memoria principal hacia un bloque de SWAP.
 void enviar_bloque_a_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
 
+// Recupera una cantidad de bytes desde un bloque de SWAP hacia memoria principal.
 void recuperar_bloque_de_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
 
+// Libera el espacio físico ocupado por un segmento y genera el hueco correspondiente.
 void liberar_segmento_fisico(t_segmento* segmento);
 
+// Busca un hueco libre y asigna memoria física para el segmento.
 void asignar_segmento_fisico(t_segmento* segmento);
 
+// Marca un bloque de SWAP como libre dentro del bitmap.
 void liberar_bloque_swap(uint32_t numero_bloque);
 
+// Espera la confirmación de SWAP luego de una operación de escritura.
 void recibir_ok_swap(void);
 
+// Busca un bloque libre en el bitmap de SWAP, lo reserva y devuelve su número.
 uint32_t obtener_bloque_swap_libre(void);
 
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
