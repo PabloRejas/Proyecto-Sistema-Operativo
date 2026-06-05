@@ -5,6 +5,8 @@ t_list* memory_sticks;
 t_list* t_hueco_de_memorias;
 uint32_t memoria_total;
 Paquete paquete;
+pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
@@ -45,7 +47,12 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 
      // Guardar el pid en la key del diccionario de procesos, y el proceso como valor
     char* key = string_itoa(pid); // commons
+
+    //protejo la escritura en el diccionario de procesos
+    pthread_mutex_lock(&mutex_procesos);
     dictionary_put(procesos, key, proceso);
+    pthread_mutex_unlock(&mutex_procesos);
+
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
     log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
 
@@ -55,7 +62,10 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 //OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
  char* obtener_instruccion(uint32_t pid, uint32_t pc) {
     char* key = string_itoa(pid);
+
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
+    pthread_mutex_unlock(&mutex_procesos);
     free(key);
 
     if (proceso == NULL) {
@@ -79,7 +89,9 @@ void enviar_contexto(int socket, Paquete* paquete) {
     char* key = string_itoa(pid);
     
  //busco el proceso en el diccionario de procesos con el PID recibido
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
+    pthread_mutex_unlock(&mutex_procesos);
     
     if (proceso == NULL) {
         log_error(logger, "PID %u no encontrado", pid);
@@ -143,7 +155,7 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     stick->tamanio = tamanio;
     stick->base_global = calcular_base_global(tamanio);
     
-    list_add(memory_sticks, stick);
+    
 
     
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
@@ -151,12 +163,15 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     hueco->base = stick->base_global;
     hueco->tamanio = tamanio;
     
-    //añado el hueco a la lista de huecos de memoria disponibles
+    
+    pthread_mutex_lock(&mutex_memoria);
+    //añado el hueco a la lista de huecos de memoria disponibles y la lista de Memory Sticks registrados en el Kernel Memory
+    list_add(memory_sticks, stick);
     list_add(t_hueco_de_memorias, hueco);
     
     //verifico si hay huecos contiguos 
     consolidar_huecos();
-
+    pthread_mutex_unlock(&mutex_memoria);
    
     log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
@@ -313,6 +328,7 @@ uint32_t recibir_tamanio_ms(int socket) {
 // Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
 void avisar_tamanio_total(int socket_kernel_scheduler) {
     //preferi q inicie en 0 y calcule en funcion de los memory sticks conectados, asi no tengo q estar sumando y restando cada vez q se conecta o desconecta un memory stick.
+    pthread_mutex_lock(&mutex_memoria);
     uint32_t tamanio_total = 0;
 
     //calculo el tamaño total de memoria disponible sumando el tamaño de cada memory stick registrado
@@ -320,7 +336,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
         t_memory_stick* stick = list_get(memory_sticks, i);
         tamanio_total += stick->tamanio;
     }
-
+    pthread_mutex_unlock(&mutex_memoria);
     //armo el paquete con el tamaño total de memoria disponible
     Paquete paquete;
     paquete.operacion = ESPACIO_LIBRE;
@@ -338,6 +354,7 @@ void actualizar_contexto(Paquete* paquete){
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
     char* key = string_itoa(pid);
     //busco el proceso en el diccionario de procesos con el PID recibido
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
     
     if (proceso == NULL) {
@@ -345,7 +362,7 @@ void actualizar_contexto(Paquete* paquete){
         free(key);
         return;
     }
-
+    pthread_mutex_unlock(&mutex_procesos);
     //leo y actualizo los registros del contexto del proceso con los registros recibidos en el buffer
     buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
     free(key);
@@ -353,12 +370,16 @@ void actualizar_contexto(Paquete* paquete){
 
 //simplemente recorro la lista de huecos de memoria disponibles y sumo el tamaño de cada hueco para obtener el total de memoria libre disponible
 uint32_t memoria_total_libre() {
+
+    pthread_mutex_lock(&mutex_memoria);
     uint32_t total = 0;
 
     for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
         t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
         total += hueco->tamanio;
     }
+
+    pthread_mutex_unlock(&mutex_memoria);
     return total;
 }
 
