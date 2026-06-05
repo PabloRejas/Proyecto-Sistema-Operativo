@@ -52,7 +52,7 @@ typedef struct {
 
 typedef struct {
     uint32_t numero_bloque;
-    uint32_t bytes_utilizados; // para el último bloque que puede no estar completamente lleno
+    uint32_t tamanio; // para el último bloque que puede no estar completamente lleno
 }t_bloque_swap;
 
 typedef struct {
@@ -147,7 +147,7 @@ void recuperar_bloque_de_swap(uint32_t bloque, uint32_t direccion, uint32_t byte
 void liberar_segmento_fisico(t_segmento* segmento);
 
 // Busca un hueco libre y asigna memoria física para el segmento.
-void asignar_segmento_fisico(t_segmento* segmento);
+bool asignar_segmento_fisico(t_segmento* segmento);
 
 // Marca un bloque de SWAP como libre dentro del bitmap.
 void liberar_bloque_swap(uint32_t numero_bloque);
@@ -155,8 +155,8 @@ void liberar_bloque_swap(uint32_t numero_bloque);
 // Espera la confirmación de SWAP luego de una operación de escritura.
 void recibir_ok_swap(void);
 
-// Busca un bloque libre en el bitmap de SWAP, lo reserva y devuelve su número.
-uint32_t obtener_bloque_swap_libre(void);
+// Busca un bloque libre en el bitmap de SWAP, lo reserva 
+bool obtener_bloque_swap_libre(uint32_t* numero_bloque);
 
 t_hueco_de_memoria* buscar_hueco(uint32_t tamanio);
 

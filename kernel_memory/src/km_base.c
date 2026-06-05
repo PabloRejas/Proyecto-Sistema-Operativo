@@ -426,35 +426,38 @@ void suspender_segmento(t_segmento* segmento)
     segmento->bloques_swap = list_create();
 
     uint32_t bytes_restantes = segmento->limite;
-
     uint32_t desplazamiento = 0;
 
-    while(bytes_restantes > 0){
+    while(bytes_restantes > 0)
+    {
+        uint32_t bloque_libre;
 
-        uint32_t bloque_libre = obtener_bloque_swap_libre();
+        if(!obtener_bloque_swap_libre(&bloque_libre))
+        {
+            log_error(logger,"No hay bloques libres en SWAP");
+
+            return;
+        }
 
         t_bloque_swap* bloque = malloc(sizeof(t_bloque_swap));
 
         bloque->numero_bloque = bloque_libre;
 
-        list_add(segmento->bloques_swap,bloque);
-
-        uint32_t bytes_a_copiar;
-
-        if(bytes_restantes < tamanio_bloque){
-
-            bytes_a_copiar = bytes_restantes;
+        if(bytes_restantes < tamanio_bloque)
+        {
+            bloque->tamanio = bytes_restantes;
         }
-        else{
-            bytes_a_copiar = tamanio_bloque;
+        else
+        {
+            bloque->tamanio = tamanio_bloque;
         }
 
-        enviar_bloque_a_swap(bloque_libre,segmento->base + desplazamiento, bytes_a_copiar);
-        
-        //actualizo el desplazamiento y los bytes restantes del segmento, para seguir copiando el resto del segmento en bloques de swap hasta que se complete todo el segmento
-        desplazamiento += bytes_a_copiar;
+        list_add(segmento->bloques_swap, bloque);
 
-        bytes_restantes -= bytes_a_copiar;
+        enviar_bloque_a_swap(bloque_libre,segmento->base + desplazamiento,bloque->tamanio);
+
+        desplazamiento += bloque->tamanio;
+        bytes_restantes -= bloque->tamanio;
     }
 
     segmento->en_swap = true;
@@ -519,36 +522,26 @@ void desuspender_proceso(uint32_t pid)
 
 void restaurar_segmento(t_segmento* segmento)
 {
-    asignar_segmento_fisico(segmento);
+    if(!asignar_segmento_fisico(segmento)){
+        return;
+    }
 
     uint32_t desplazamiento = 0;
 
-    for(int i = 0;i < list_size(segmento->bloques_swap);i++){
+    for(int i = 0; i < list_size(segmento->bloques_swap); i++)
+    {
+        t_bloque_swap* bloque = list_get(segmento->bloques_swap, i);
 
-        t_bloque_swap* bloque =list_get(segmento->bloques_swap,i);
-
-        uint32_t bytes_restantes =segmento->limite -desplazamiento;
-
-        uint32_t bytes_a_leer;
-
-        if(bytes_restantes < tamanio_bloque){
-            bytes_a_leer = bytes_restantes;
-        }
-        else{
-            bytes_a_leer = tamanio_bloque;
-        }
-
-        recuperar_bloque_de_swap(bloque->numero_bloque,segmento->base +desplazamiento,bytes_a_leer);
+        recuperar_bloque_de_swap(bloque->numero_bloque,segmento->base + desplazamiento,bloque->tamanio);
 
         liberar_bloque_swap(bloque->numero_bloque);
 
-        desplazamiento += bytes_a_leer;
+        desplazamiento += bloque->tamanio;
     }
 
     list_destroy_and_destroy_elements(segmento->bloques_swap,free);
 
     segmento->bloques_swap = NULL;
-
     segmento->en_swap = false;
 }
 
@@ -585,8 +578,8 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     free(datos);
 }
 
-uint32_t obtener_bloque_swap_libre(){
-    
+bool obtener_bloque_swap_libre(uint32_t* numero_bloque)
+{
     uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
 
     for(uint32_t i = 0; i < cantidad_bloques; i++)
@@ -595,11 +588,12 @@ uint32_t obtener_bloque_swap_libre(){
         {
             bitarray_set_bit(bitmap_swap, i);
 
-            return i;
+            *numero_bloque = i;
+            return true;
         }
     }
 
-    return UINT32_MAX;
+    return false;
 }
 
 void liberar_bloque_swap(uint32_t numero_bloque){
@@ -608,30 +602,28 @@ void liberar_bloque_swap(uint32_t numero_bloque){
 
 }
 
-void asignar_segmento_fisico(t_segmento* segmento)
+bool asignar_segmento_fisico(t_segmento* segmento)
 {
     t_hueco_de_memoria* hueco = buscar_hueco(segmento->limite);
 
     if(hueco == NULL)
     {
-        log_error(logger,"No hay espacio para restaurar segmento");
-        return;
+        log_error(logger,"No hay espacio para restaurar segmento %u",segmento->id_segmento);
+
+        return false;
     }
 
     segmento->base = hueco->base;
 
-    // Si el hueco coincide exactamente con el tamaño del segmento,
-    // se elimina por completo
-    if(hueco->tamanio == segmento->limite)
-    {
+    if(hueco->tamanio == segmento->limite){
         eliminar_hueco(hueco);
     }
-    else
-    {
-        // Si sobra espacio, se reduce el hueco.
+    else{
         hueco->base += segmento->limite;
         hueco->tamanio -= segmento->limite;
     }
+
+    return true;
 }
 
 void liberar_segmento_fisico(t_segmento* segmento)
