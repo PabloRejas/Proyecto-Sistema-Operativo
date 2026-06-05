@@ -50,11 +50,16 @@ typedef enum{
     OP_ESCRIBIR_MEMORY_STICK,
     OP_LEER_MEMORY_STICK,
 
-    MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución // INTERRUPCION??
+    MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución // INTERRUPCION??, no, muere el programa completo me lo dijo el profe, avisa a KS y el proyecto termina su ejecuciòn
 
     CREAR_SEGMENTO,
     ELIMINAR_SEGMENTO,
     RESPUESTA_SEGMENTO,
+
+    LEER_BLOQUE_SWAP,
+    ESCRIBIR_BLOQUE_SWAP,
+    OK_SWAP,
+    DATOS_BLOQUE_SWAP,
 
     // Marcos: tal vez??
     // ¿Cuáles son las interrupciones?

@@ -16,7 +16,7 @@
 #include <commons/config.h>
 #include <commons/log.h>
 #include <commons/string.h>
-
+#include <commons/bitarray.h>
 /* Con cualquier array cuyo tamaño sea conocido por el compilador se puede usar
  * esta macro (es decir, los arrays que usan solamente corchetes).
  *

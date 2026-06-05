@@ -2,7 +2,7 @@
 
 uint32_t tamanio_total;
 uint32_t tamanio_bloque;
-
+FILE* archivo_swap;
 
 
 void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
@@ -21,7 +21,7 @@ void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
         log_error(logger, "Error en fseek");
         return;
     }
-     //escribo 
+     //escribo
     if (fwrite(info, tamanio_bloque, 1, archivo) != 1) {
         log_error(logger, "Error escribiendo bloque %u", bloque);
         return;
@@ -57,4 +57,77 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
     }
 
     log_info(logger, "## Lectura del bloque: %u", bloque);
+}
+
+   void atender_kernel_memory(int socket_kernel_memory){
+    
+    while(1)
+    {
+        Paquete paquete;
+
+        recibir_paquete(
+            socket_kernel_memory,
+            &paquete
+        );
+
+        switch(paquete.operacion)
+        {
+            case ESCRIBIR_BLOQUE_SWAP:
+            {
+                uint32_t numero_bloque =buffer_leer_uint32(&paquete.payload);
+
+                void* datos =malloc(tamanio_bloque);
+
+                buffer_leer(&paquete.payload, datos,tamanio_bloque);
+
+                escribir_bloque(archivo_swap,numero_bloque,datos);
+
+                free(datos);
+
+                Paquete respuesta;
+
+                respuesta.operacion = OK_SWAP;
+
+                crear_buffer(&respuesta.payload);
+
+                enviar_paquete(socket_kernel_memory, &respuesta);
+
+                destruir_buffer(&respuesta.payload);
+
+                break;
+            }
+
+            case LEER_BLOQUE_SWAP:
+            {
+                uint32_t numero_bloque = buffer_leer_uint32(&paquete.payload);
+
+                void* datos = malloc(tamanio_bloque);
+
+                leer_bloque(archivo_swap,numero_bloque,datos);
+
+                Paquete respuesta;
+
+                respuesta.operacion = LEER_BLOQUE_SWAP;
+
+                crear_buffer(&respuesta.payload);
+
+                buffer_agregar(&respuesta.payload,datos,tamanio_bloque);
+
+                enviar_paquete(socket_kernel_memory,&respuesta);
+
+                destruir_buffer(&respuesta.payload);
+
+                free(datos);
+
+                break;
+            }
+
+            default:
+
+                log_warning(logger,"Operacion desconocida: %d",paquete.operacion);
+                break;
+        }
+
+        destruir_buffer(&paquete.payload);
+    }
 }

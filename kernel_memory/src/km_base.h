@@ -21,7 +21,8 @@ extern uint32_t tamanio_swap_total;
 //estructuras del Kernel Memory 
 extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
 //se manejo los bloques de swap como un bitmap, donde cada bit representa un bloque de swap, y su valor indica si el bloque está libre (0) o ocupado (1)
-t_bitarray* bitmap_swap;
+extern t_bitarray* bitmap_swap;
+extern char* algoritmo_asignacion; //BEST FIT o WORST FIT, del config: ALLOCATION_STRATEGY
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 
@@ -51,7 +52,7 @@ typedef struct {
 
 typedef struct {
     uint32_t numero_bloque;
-    uint32_t tamanio;
+    uint32_t bytes_utilizados; // para el último bloque que puede no estar completamente lleno
 }t_bloque_swap;
 
 typedef struct {
@@ -121,6 +122,8 @@ void crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t tamanio);
 //elimino un segmento de un proceso dado su PID y el ID del segmento a eliminar, lo elimino de la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
 void eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 
+void liberar_segmento_fisico(t_segmento* segmento);
+
 //Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
 
@@ -154,6 +157,11 @@ void recibir_ok_swap(void);
 
 // Busca un bloque libre en el bitmap de SWAP, lo reserva y devuelve su número.
 uint32_t obtener_bloque_swap_libre(void);
+
+t_hueco_de_memoria* buscar_hueco(uint32_t tamanio);
+
+void eliminar_hueco(t_hueco_de_memoria* hueco);
+
 
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 

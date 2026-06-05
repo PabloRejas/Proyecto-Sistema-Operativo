@@ -10,6 +10,8 @@ pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 
 uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
+t_bitarray* bitmap_swap = NULL;
+
 
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
@@ -386,7 +388,7 @@ uint32_t memoria_total_libre() {
     return total;
 }
 
-//SWAP Y MANEJO DE MEMORIA VIRTUAL
+//-----------------SWAP Y MANEJO DE MEMORIA VIRTUA------------/////
 
 
 void suspender_proceso(uint32_t pid){
@@ -550,10 +552,7 @@ void restaurar_segmento(t_segmento* segmento)
     segmento->en_swap = false;
 }
 
-void recuperar_bloque_de_swap(
-    uint32_t numero_bloque,
-    uint32_t direccion_logica,
-    uint32_t cantidad_bytes)
+void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
 {
     Paquete paquete;
 
@@ -603,6 +602,79 @@ uint32_t obtener_bloque_swap_libre(){
     return UINT32_MAX;
 }
 
+void liberar_bloque_swap(uint32_t numero_bloque){
+
+    bitarray_clean_bit(bitmap_swap,numero_bloque);
+
+}
+
+void asignar_segmento_fisico(t_segmento* segmento)
+{
+    t_hueco_de_memoria* hueco = buscar_hueco(segmento->limite);
+
+    if(hueco == NULL)
+    {
+        log_error(logger,"No hay espacio para restaurar segmento");
+        return;
+    }
+
+    segmento->base = hueco->base;
+
+    // Si el hueco coincide exactamente con el tamaño del segmento,
+    // se elimina por completo
+    if(hueco->tamanio == segmento->limite)
+    {
+        eliminar_hueco(hueco);
+    }
+    else
+    {
+        // Si sobra espacio, se reduce el hueco.
+        hueco->base += segmento->limite;
+        hueco->tamanio -= segmento->limite;
+    }
+}
+
+void liberar_segmento_fisico(t_segmento* segmento)
+{
+    t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+
+    hueco->base = segmento->base;
+    hueco->tamanio = segmento->limite;
+
+    list_add(t_hueco_de_memorias, hueco);
+
+    consolidar_huecos();
+}
+
+void recibir_ok_swap(void)
+{
+    Paquete respuesta;
+
+    recibir_paquete(socket_swap,&respuesta);
+
+    if(respuesta.operacion != OK_SWAP)
+    {
+        log_error(logger,"Respuesta inesperada de SWAP");
+    }
+
+    destruir_buffer(&respuesta.payload);
+}
+
+t_hueco_de_memoria* buscar_hueco(uint32_t tamanio){
+    if(strcmp(algoritmo_asignacion, "BEST") == 0)
+        return buscar_best_fit(tamanio);
+
+    if(strcmp(algoritmo_asignacion, "WORST") == 0)
+        return buscar_worst_fit(tamanio);
+
+    return NULL;
+}
+
+void eliminar_hueco(t_hueco_de_memoria* hueco)
+{
+    list_remove_element(t_hueco_de_memorias, hueco);
+    free(hueco);
+}
 // ESCRITURA DE DATOS EN MEMORIA
 u_int64_t escribir_memoria(uint32_t direccion_logica, uint32_t tamanio) {
 
