@@ -71,12 +71,14 @@ char *cpu_fetch() {
 // Genera un string para loggear la instrucción que se va a ejecutar, y la loggea
 static void log_instruccion(char *const *tokens) {
     char mensaje_log[512];
+    // Inicializar string con el PID y la instrucción
     snprintf(mensaje_log, sizeof(mensaje_log),
             "## PID: %u - Ejecutando: %s", cpu.pid, tokens[0]
             );
 
+    // Concatenar parámetros (operandos, la cantidad que haya, no verifico validez)
     for (tokens++; *tokens != NULL; tokens++) {
-        strncat(mensaje_log, " - ", sizeof(mensaje_log)-1);
+        strncat(mensaje_log, " - ", sizeof(mensaje_log)-1); // separados con '-'
         strncat(mensaje_log, *tokens, sizeof(mensaje_log)-1);
     }
     log_info(logger, "%s", mensaje_log);

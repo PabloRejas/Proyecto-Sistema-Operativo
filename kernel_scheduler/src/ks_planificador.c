@@ -53,6 +53,8 @@ void planificar_largo_plazo(void) {
 
     cambiar_estado_proceso(proceso, ESTADO_READY); 
     agregar_a_ready(proceso);  
+
+    evaluar_desalojo_por_prioridad(proceso); //lucas(4/6): solo si QUEUE_PREEMPTION=TRUE
 }
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~ P. CORTO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -229,4 +231,44 @@ void replanificar_procesos_desalojados(void){
     }
     list_destroy(procesos_desalojados_compactacion);
     procesos_desalojados_compactacion = NULL;
+}
+
+/*lucas(4/6): la idea es q cuando entra un proceso nuevo a READY (sea por latgo o porq
+vuelve de IO/MUTEX), miramos las CPUs ocupadas y si alguna tiene un proceso de prioridad
+menor q el q llego, lo desalojamos para q entre el mas prioritario
+
+solo desaloja UNA cpu por llamada, sino podria desalojar todas y queda feo xd */
+void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado){
+    //si el config dice QUEUE_PREEMPTION=FALSE, no hago nada
+    if(!desalojo_entre_colas) return;
+    if(flag_planificacion_pausada) return;
+    //lucas(4/6): si NO es CMN, no tiene sentido evaluar prioridades xd
+    if(strcmp(planificador_algoritmo, "CMN") != 0) return;
+
+    pthread_mutex_lock(&mutex_cpus_conectadas); //lucas(4/6): misma logica q en planificar_corto_plazo
+    for(int i = 0; i < list_size(cpus_conectadas); i++){
+        t_cpu_info *cpu = list_get(cpus_conectadas, i);
+        char *clave = string_itoa(cpu->id_cpu); //commons, dictionary necesita string como key
+
+        pthread_mutex_lock(&mutex_exec); 
+        t_proceso *en_exec = dictionary_get(procesos_en_exec, clave);
+        pthread_mutex_unlock(&mutex_exec);
+        free(clave); //ojoo string_itoa hace malloc, hay q liberar sino leak
+
+        //ojo: numero MAS chico = prioridad MAS alta, solo desalojo si recien_llegado.prio < en_exec.prio
+        if(en_exec != NULL && en_exec->prioridad > recien_llegado->prioridad){
+
+            Paquete pq;
+            crear_paquete(&pq, FIN_QUANTUM);
+            buffer_agregar_uint32(&pq.payload, en_exec->pid);
+            enviar_paquete(cpu->socket_datos, &pq);
+            liberar_paquete(&pq);
+
+            log_info(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
+                    en_exec->pid, en_exec->prioridad, recien_llegado->pid, recien_llegado->prioridad);
+
+                    break; //lucas(4/6): solo desalojo UNA cpu por proceso recien llegado (TP no aclara cuantas, decido asi)
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
 }

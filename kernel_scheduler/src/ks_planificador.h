@@ -21,4 +21,7 @@ void esperar_que_se_desalojen_todas(void);
 void registrar_cpu_desalojada(t_proceso *proceso); //la llama el case FIN_QUANTUM
 void replanificar_procesos_desalojados(void);
 void encolar_al_principio_ready(t_proceso *proceso);//usa list_add_in_index(cola_ready, 0, p)
+
+extern bool desalojo_entre_colas;
+void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado);
 #endif

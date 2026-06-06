@@ -1,10 +1,12 @@
 #include "ks_mutex.h"
+#include "ks_colas.h"
 #include <commons/collections/queue.h> 
 #include <commons/collections/dictionary.h>
 
 typedef struct {
     char *nombre;
     int dueno_pid;  //PID del que lo tiene, o -1 si esta libre xd
+    uint32_t prioridad_original_dueno;
     t_queue *espera; 
 } t_mutex;
 
@@ -25,17 +27,42 @@ bool mutex_lock(const char *nombre, t_proceso *proceso_solicitante) {
 
     if (mutex->dueno_pid == -1) { //esta libre, lo tomamos al toque 
         mutex->dueno_pid = proceso_solicitante->pid;
+        mutex->prioridad_original_dueno = proceso_solicitante->prioridad; //lucas(4/6): guardamos su prio original
         log_info(logger, "## (%u) Toma el Mutex %s", proceso_solicitante->pid, nombre);
         return true;}
         
     queue_push(mutex->espera, proceso_solicitante);
-    return false; 
+    //lucas(4/6): numero MAS chico = prioridad MAS alta, por lo q si el proceso_solicitante tiene mas prio q el dueño,
+    //el dueño tiene q heredar para terminaar rapido y liberar el mutex
+    t_proceso *dueno = buscar_proceso_por_pid(mutex->dueno_pid);
+    if(dueno != NULL && proceso_solicitante->prioridad < dueno->prioridad){
+        uint32_t prioridad_anterior = dueno->prioridad;
+        dueno->prioridad = proceso_solicitante->prioridad; //el dueño hereda temporalmente
+
+        log_info(logger, "## %u Cambio de prioridad: %u - %u",
+                dueno->pid, prioridad_anterior, dueno->prioridad);
+
+        //lucas(4/6): ojo, si el dueño estaba en READY (CMN), ahora pertenece a OTRA cola (la de su nueva prio xd)
+        // hay q sacarlo de la cola vieja y meterlo en la nueva, sino queda en la cola equivocada
+        if(dueno->estado == ESTADO_READY) mover_proceso_de_cola_cmn(dueno, prioridad_anterior);
+    }
+    return false; //proceso_solicitante queda bloqueado, el case del switch lo manda a BLOCKED
 }
 //liberamos el mutex si habia alguien esperando
 t_proceso *mutex_unlock(const char *nombre, uint32_t pid_que_libera) {
     t_mutex *mutex = dictionary_get(lista_mutexes, (char *)nombre);
-
     if (!mutex || mutex->dueno_pid != pid_que_libera) return NULL; //validacion, ya q el que libera tiene que ser el dueño actual
+
+    //---------lucas(4/6):restaurar prioridad original (si la habia heredado)-------------------------------
+    t_proceso *dueno = buscar_proceso_por_pid(pid_que_libera);
+    if(dueno != NULL && dueno->prioridad != mutex->prioridad_original_dueno){
+        uint32_t anterior = dueno->prioridad;
+        dueno->prioridad = mutex->prioridad_original_dueno;
+        log_info(logger, "## %u Cambio de prioridad: %u - %u",
+                dueno->pid, anterior, dueno->prioridad);
+
+        if(dueno->estado == ESTADO_READY) mover_proceso_de_cola_cmn(dueno, anterior);
+    }
     log_info(logger, "## (%u) Libera el Mutex %s", pid_que_libera, nombre);
 
     if (queue_is_empty(mutex->espera)) { //no habia nadie esperando 
@@ -45,6 +72,7 @@ t_proceso *mutex_unlock(const char *nombre, uint32_t pid_que_libera) {
         //habia alguien esperando, le pasamos el mutex al primero de la cola (fifo sin herencia de prioridad)
     t_proceso *siguiente = queue_pop(mutex->espera);
     mutex->dueno_pid = siguiente->pid;
+    mutex->prioridad_original_dueno = siguiente->prioridad; //lucas(4/6): gurdamos su prio para futura herencia
     log_info(logger, "## (%u) Toma el Mutex %s", siguiente->pid, nombre);
-    return siguiente;   
+    return siguiente;  //lucas(4/6): atender_cliente lo va a sacar de BLOCKED y mandar a READY
 }

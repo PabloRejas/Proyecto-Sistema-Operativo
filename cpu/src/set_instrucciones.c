@@ -98,7 +98,18 @@ void instruccion_sub(char **operandos) {
 }
 
 // TODO (no hice las que acceden a memoria)
-void instruccion_mov_in(char **operandos) { }
+void instruccion_mov_in(char **operandos) {
+
+    TamanioRegistro tamanio_registro;
+    void *registro_datos = obtener_registro(operandos[0], &tamanio_registro);
+
+    if (tamanio_registro == REGISTRO_8) {
+
+    }
+    else {
+
+    }
+}
 void instruccion_mov_out(char **operandos) { }
 void instruccion_jnz(char **operandos) {
 
@@ -106,9 +117,11 @@ void instruccion_jnz(char **operandos) {
     void *registro = obtener_registro(operandos[0], &tamanio_registro);
 
     uint32_t copia_registro;
-    if (tamanio_registro == REGISTRO_8)
-        // El cast debería llenar con ceros el número xD
+    if (tamanio_registro == REGISTRO_8) {
         copia_registro = *(uint8_t*)registro;
+        // El cast automático de uint8_t a uint32_t llena con ceros el número y no estoy loco
+        assert((copia_registro & 0xffffff00) == 0);
+    }
     else
         copia_registro = *(uint32_t*)registro;
 
@@ -119,6 +132,107 @@ void instruccion_jnz(char **operandos) {
     }
 }
 void instruccion_copy_mem(char **operandos) { }
+
+
+/* ~~~~~~~~~~~~~~~~~~~~ SYSCALLS ~~~~~~~~~~~~~~~~~~~~ */
+
+/*lucas(4/6):te toque las syscalls de aca,  estabas haciendo "Paquete paq = { .operacion = X };" 
+y el payload quedaba en NULL,entonces cuando hacias buffer_agregar_uint32 no se agregaba nada 
+y enviar_paquete mandaba nada xd
+te lo cambie a "crear_paquete(&paq, X);" q por dentro inicializa bien el buffer
+lo cache probando los SYSCALL_MEM_ALLOC/FREE en KS, estaba re trabado pensando q era el codigo de KS y al final era esto
+te lo aplique en las 6 syscalls del archivo (mutex, mem_alloc, mem_free, io, init_proc, exit), abajo te las marque*/
+
+static void operacion_mutex(const op_code operacion, const char *nombre_mutex) {
+    Paquete paq;
+    crear_paquete(&paq, operacion);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_string(&paq.payload, nombre_mutex);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
+void syscall_mutex_create(char **operandos) {
+    operacion_mutex(SYSCALL_MUTEX_CREATE, operandos[0]);
+}
+void syscall_mutex_lock(char **operandos) {
+    operacion_mutex(SYSCALL_MUTEX_LOCK, operandos[0]);
+}
+void syscall_mutex_unlock(char **operandos) {
+    operacion_mutex(SYSCALL_MUTEX_UNLOCK, operandos[0]);
+}
+
+void syscall_mem_alloc(char **operandos) {
+    uint32_t id_segmento = strtoull(operandos[0], NULL, 10);
+    uint32_t tamanio     = strtoull(operandos[1], NULL, 10);
+
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_MEM_ALLOC);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_uint32(&paq.payload, id_segmento);
+    buffer_agregar_uint32(&paq.payload, tamanio);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
+void syscall_mem_free(char **operandos) {
+    uint32_t id_segmento = strtoull(operandos[0], NULL, 10);
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_MEM_FREE);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_uint32(&paq.payload, id_segmento);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
+
+static void pedir_io(const char *dispositivo, uint32_t argumento) {
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_IO);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_string(&paq.payload, dispositivo);
+    buffer_agregar_uint32(&paq.payload, argumento);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
+void syscall_sleep(char **operandos) {
+    uint32_t tiempo = strtoull(operandos[0], NULL, 10);
+    pedir_io("SLEEP", tiempo);
+}
+void syscall_stdin(char **operandos) {
+    uint32_t direccion = strtoull(operandos[0], NULL, 10);
+    uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
+    pedir_io("STDIN", direccion); // y el tamaño?? xd
+}
+void syscall_stdout(char **operandos) {
+    uint32_t direccion = strtoull(operandos[0], NULL, 10);
+    uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
+    pedir_io("STDOUT", direccion); // y el tamaño?? xd
+}
+
+void syscall_init_proc(char **operandos) {
+    char *path_instrucciones = operandos[0];
+    uint32_t prioridad = strtoull(operandos[1], NULL, 10);
+
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_INIT_PROC);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_string(&paq.payload, path_instrucciones);
+    buffer_agregar_uint32(&paq.payload, prioridad);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
+
+void syscall_exit(char **operandos) {
+    Paquete paq;
+    crear_paquete(&paq, SYSCALL_EXIT);
+    buffer_agregar_uint32(&paq.payload, cpu.identificador);
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    liberar_paquete(&paq);
+}
 
 /* No usé diccionario porque esto es constante en todo el programa. Nunca van a
  * aparecer nuevas instrucciones que haya que meter en la tabla. Y esto me
@@ -135,16 +249,16 @@ const EntradaTablaInstrucciones tabla_instrucciones[] = {
     { "JNZ",      instruccion_jnz },
     { "COPY_MEM", instruccion_copy_mem }, // TODO
 
-    // Instrucciones de syscall (TODO)
-    { "MUTEX_CREATE", instruccion_noop },
-    { "MUTEX_LOCK",   instruccion_noop },
-    { "MUTEX_UNLOCK", instruccion_noop },
-    { "MEM_ALLOC",    instruccion_noop },
-    { "MEM_FREE",     instruccion_noop },
-    { "SLEEP",        instruccion_noop },
-    { "STDOUT",       instruccion_noop },
-    { "STDIN",        instruccion_noop }, //Lucas: ame la estructura, muy geometyrica :O
-    { "INIT_PROC",    instruccion_noop },
-    { "EXIT",         instruccion_noop },
+    // Instrucciones de syscall
+    { "MUTEX_CREATE", syscall_mutex_create },
+    { "MUTEX_LOCK",   syscall_mutex_lock },
+    { "MUTEX_UNLOCK", syscall_mutex_unlock },
+    { "MEM_ALLOC",    syscall_mem_alloc },
+    { "MEM_FREE",     syscall_mem_free },
+    { "SLEEP",        syscall_sleep },
+    { "STDOUT",       syscall_stdout },
+    { "STDIN",        syscall_stdin }, //Lucas: ame la estructura, muy geometyrica :O
+    { "INIT_PROC",    syscall_init_proc },
+    { "EXIT",         syscall_exit },
 };
 const unsigned cantidad_instrucciones = TAMANIO_ARRAY_ESTATICO(tabla_instrucciones);

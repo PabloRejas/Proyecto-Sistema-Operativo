@@ -5,6 +5,13 @@ t_list* memory_sticks;
 t_list* t_hueco_de_memorias;
 uint32_t memoria_total;
 Paquete paquete;
+pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
+
+uint32_t tamanio_bloque;
+uint32_t tamanio_swap_total;
+t_bitarray* bitmap_swap = NULL;
+
 
 // Prototipos
 static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento);
@@ -48,7 +55,12 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 
      // Guardar el pid en la key del diccionario de procesos, y el proceso como valor
     char* key = string_itoa(pid); // commons
+
+    //protejo la escritura en el diccionario de procesos
+    pthread_mutex_lock(&mutex_procesos);
     dictionary_put(procesos, key, proceso);
+    pthread_mutex_unlock(&mutex_procesos);
+
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
     log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
 
@@ -58,7 +70,10 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
 //OBTENER UNA INSTRUCCION DE LA LISTA DE INTRUCCIONES DEL PROCESO SEGUN EL PC 
  char* obtener_instruccion(uint32_t pid, uint32_t pc) {
     char* key = string_itoa(pid);
+
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
+    pthread_mutex_unlock(&mutex_procesos);
     free(key);
 
     if (proceso == NULL) {
@@ -82,7 +97,9 @@ void enviar_contexto(int socket, Paquete* paquete) {
     char* key = string_itoa(pid);
     
  //busco el proceso en el diccionario de procesos con el PID recibido
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
+    pthread_mutex_unlock(&mutex_procesos);
     
     if (proceso == NULL) {
         log_error(logger, "PID %u no encontrado", pid);
@@ -146,7 +163,7 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     stick->tamanio = tamanio;
     stick->base_global = calcular_base_global(tamanio);
     
-    list_add(memory_sticks, stick);
+    
 
     
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
@@ -154,12 +171,15 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     hueco->base = stick->base_global;
     hueco->tamanio = tamanio;
     
-    //añado el hueco a la lista de huecos de memoria disponibles
+    
+    pthread_mutex_lock(&mutex_memoria);
+    //añado el hueco a la lista de huecos de memoria disponibles y la lista de Memory Sticks registrados en el Kernel Memory
+    list_add(memory_sticks, stick);
     list_add(t_hueco_de_memorias, hueco);
     
     //verifico si hay huecos contiguos 
     consolidar_huecos();
-
+    pthread_mutex_unlock(&mutex_memoria);
    
     log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
@@ -316,6 +336,7 @@ uint32_t recibir_tamanio_ms(int socket) {
 // Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
 void avisar_tamanio_total(int socket_kernel_scheduler) {
     //preferi q inicie en 0 y calcule en funcion de los memory sticks conectados, asi no tengo q estar sumando y restando cada vez q se conecta o desconecta un memory stick.
+    pthread_mutex_lock(&mutex_memoria);
     uint32_t tamanio_total = 0;
 
     //calculo el tamaño total de memoria disponible sumando el tamaño de cada memory stick registrado
@@ -323,7 +344,7 @@ void avisar_tamanio_total(int socket_kernel_scheduler) {
         t_memory_stick* stick = list_get(memory_sticks, i);
         tamanio_total += stick->tamanio;
     }
-
+    pthread_mutex_unlock(&mutex_memoria);
     //armo el paquete con el tamaño total de memoria disponible
     Paquete paquete;
     paquete.operacion = ESPACIO_LIBRE;
@@ -469,6 +490,7 @@ void actualizar_contexto(Paquete* paquete){
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
     char* key = string_itoa(pid);
     //busco el proceso en el diccionario de procesos con el PID recibido
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
     
     if (proceso == NULL) {
@@ -476,7 +498,7 @@ void actualizar_contexto(Paquete* paquete){
         free(key);
         return;
     }
-
+    pthread_mutex_unlock(&mutex_procesos);
     //leo y actualizo los registros del contexto del proceso con los registros recibidos en el buffer
     buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
     free(key);
@@ -484,15 +506,298 @@ void actualizar_contexto(Paquete* paquete){
 
 //simplemente recorro la lista de huecos de memoria disponibles y sumo el tamaño de cada hueco para obtener el total de memoria libre disponible
 uint32_t memoria_total_libre() {
+
+    pthread_mutex_lock(&mutex_memoria);
     uint32_t total = 0;
 
     for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
         t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
         total += hueco->tamanio;
     }
+
+    pthread_mutex_unlock(&mutex_memoria);
     return total;
 }
 
+//-----------------SWAP Y MANEJO DE MEMORIA VIRTUA------------/////
+
+
+void suspender_proceso(uint32_t pid){
+    char* key = string_itoa(pid);
+
+    t_proceso* proceso =dictionary_get(procesos, key);
+
+    free(key);
+
+    if(proceso == NULL)
+    {
+        log_error(logger,"PID %u inexistente",pid);
+
+        return;
+    }
+
+    t_list* segmentos = proceso->contexto_de_ejecucion->tabla_segmentos;
+
+    for(int i = 0; i < list_size(segmentos); i++){
+        
+        t_segmento* segmento = list_get(segmentos, i);
+
+        if(!segmento->en_swap){
+
+            suspender_segmento(segmento);
+
+        }
+    }
+
+    log_info(logger,"## Proceso %u suspendido", pid);
+}
+
+void suspender_segmento(t_segmento* segmento)
+{
+    segmento->bloques_swap = list_create();
+
+    uint32_t bytes_restantes = segmento->limite;
+    uint32_t desplazamiento = 0;
+
+    while(bytes_restantes > 0)
+    {
+        uint32_t bloque_libre;
+
+        if(!obtener_bloque_swap_libre(&bloque_libre))
+        {
+            log_error(logger,"No hay bloques libres en SWAP");
+
+            return;
+        }
+
+        t_bloque_swap* bloque = malloc(sizeof(t_bloque_swap));
+
+        bloque->numero_bloque = bloque_libre;
+
+        if(bytes_restantes < tamanio_bloque)
+        {
+            bloque->tamanio = bytes_restantes;
+        }
+        else
+        {
+            bloque->tamanio = tamanio_bloque;
+        }
+
+        list_add(segmento->bloques_swap, bloque);
+
+        enviar_bloque_a_swap(bloque_libre,segmento->base + desplazamiento,bloque->tamanio);
+
+        desplazamiento += bloque->tamanio;
+        bytes_restantes -= bloque->tamanio;
+    }
+
+    segmento->en_swap = true;
+
+    liberar_segmento_fisico(segmento);
+}
+
+//Copia bytes_a_copiar bytes de memoria física y escribilos en el bloque bloque_libre de SWAP.
+void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uint32_t cantidad_bytes){
+
+    t_memory_stick* stick =buscar_stick(direccion_logica);
+
+    uint32_t base_local = direccion_logica -stick->base_global;
+
+    void* datos = stick->memoria_asignada + base_local;
+
+    Paquete paquete;
+
+    paquete.operacion  = ESCRIBIR_BLOQUE_SWAP;
+
+    crear_buffer(&paquete.payload);
+
+    buffer_agregar_uint32(&paquete.payload,numero_bloque);
+
+    buffer_agregar_uint32(&paquete.payload,cantidad_bytes);
+
+    buffer_agregar(&paquete.payload,datos,cantidad_bytes);
+
+    enviar_paquete(socket_swap,&paquete);
+
+    destruir_buffer(&paquete.payload);
+
+    recibir_ok_swap();
+}
+
+
+void desuspender_proceso(uint32_t pid)
+{
+    char* key = string_itoa(pid);
+
+    t_proceso* proceso = dictionary_get(procesos,key);
+
+    free(key);
+
+    if(proceso == NULL)
+        return;
+
+    t_list* segmentos =proceso->contexto_de_ejecucion->tabla_segmentos;
+
+    for(int i = 0; i < list_size(segmentos); i++){
+
+        t_segmento* segmento =list_get(segmentos, i);
+
+        if(segmento->en_swap)
+        {
+            restaurar_segmento(segmento);
+        }
+    }
+
+    log_info(logger,"## Proceso %u restaurado",pid);
+}
+
+void restaurar_segmento(t_segmento* segmento)
+{
+    if(!asignar_segmento_fisico(segmento)){
+        return;
+    }
+
+    uint32_t desplazamiento = 0;
+
+    for(int i = 0; i < list_size(segmento->bloques_swap); i++)
+    {
+        t_bloque_swap* bloque = list_get(segmento->bloques_swap, i);
+
+        recuperar_bloque_de_swap(bloque->numero_bloque,segmento->base + desplazamiento,bloque->tamanio);
+
+        liberar_bloque_swap(bloque->numero_bloque);
+
+        desplazamiento += bloque->tamanio;
+    }
+
+    list_destroy_and_destroy_elements(segmento->bloques_swap,free);
+
+    segmento->bloques_swap = NULL;
+    segmento->en_swap = false;
+}
+
+void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
+{
+    Paquete paquete;
+
+    paquete.operacion = LEER_BLOQUE_SWAP;
+
+    crear_buffer(&paquete.payload);
+
+    buffer_agregar_uint32(&paquete.payload, numero_bloque);
+
+    enviar_paquete(socket_swap,&paquete);
+
+    destruir_buffer(&paquete.payload);
+
+    Paquete respuesta;
+
+    recibir_paquete(socket_swap,&respuesta);
+
+    void* datos = malloc(cantidad_bytes);
+
+    buffer_leer(&respuesta.payload,datos,cantidad_bytes);
+
+    destruir_buffer(&respuesta.payload);
+
+    t_memory_stick* stick =buscar_stick(direccion_logica);
+
+    uint32_t base_local =direccion_logica -stick->base_global;
+
+    memcpy(stick->memoria_asignada +base_local, datos ,cantidad_bytes);
+
+    free(datos);
+}
+
+bool obtener_bloque_swap_libre(uint32_t* numero_bloque)
+{
+    uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
+
+    for(uint32_t i = 0; i < cantidad_bloques; i++)
+    {
+        if(!bitarray_test_bit(bitmap_swap, i))
+        {
+            bitarray_set_bit(bitmap_swap, i);
+
+            *numero_bloque = i;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+void liberar_bloque_swap(uint32_t numero_bloque){
+
+    bitarray_clean_bit(bitmap_swap,numero_bloque);
+
+}
+
+bool asignar_segmento_fisico(t_segmento* segmento)
+{
+    t_hueco_de_memoria* hueco = buscar_hueco(segmento->limite);
+
+    if(hueco == NULL)
+    {
+        log_error(logger,"No hay espacio para restaurar segmento %u",segmento->id_segmento);
+
+        return false;
+    }
+
+    segmento->base = hueco->base;
+
+    if(hueco->tamanio == segmento->limite){
+        eliminar_hueco(hueco);
+    }
+    else{
+        hueco->base += segmento->limite;
+        hueco->tamanio -= segmento->limite;
+    }
+
+    return true;
+}
+
+void liberar_segmento_fisico(t_segmento* segmento)
+{
+    t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+
+    hueco->base = segmento->base;
+    hueco->tamanio = segmento->limite;
+
+    list_add(t_hueco_de_memorias, hueco);
+
+    consolidar_huecos();
+}
+
+void recibir_ok_swap(void)
+{
+    Paquete respuesta;
+
+    recibir_paquete(socket_swap,&respuesta);
+
+    if(respuesta.operacion != OK_SWAP)
+    {
+        log_error(logger,"Respuesta inesperada de SWAP");
+    }
+
+    destruir_buffer(&respuesta.payload);
+}
+
+t_hueco_de_memoria* buscar_hueco(uint32_t tamanio){
+    if(strcmp(algoritmo_asignacion, "BEST") == 0)
+        return buscar_best_fit(tamanio);
+
+    if(strcmp(algoritmo_asignacion, "WORST") == 0)
+        return buscar_worst_fit(tamanio);
+
+    return NULL;
+}
+
+void eliminar_hueco(t_hueco_de_memoria* hueco)
+{
+    list_remove_element(t_hueco_de_memorias, hueco);
+    free(hueco);
+}
 // ESCRITURA DE DATOS EN MEMORIA
 
 bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_escribir, uint32_t tamanio) {
