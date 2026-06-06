@@ -1,5 +1,9 @@
 #include "km_base.h"
 
+static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete);
+static void manejar_lectura(int socket_cliente, Paquete* paquete);
+static void manejar_escritura(int socket_cliente, Paquete* paquete);
+
 //guardo el socket del kernel scheduler para poder avisarle luego que se dispone de mas memoria 
 int socket_kernel_scheduler = -1;
 
@@ -81,10 +85,23 @@ void atender_cliente(int socket_descriptor) {
             
             //esto bueno, sera algo asi KS-MS-IO
                 case OP_ESCRIBIR_MEMORY_STICK:
-            // escribir_memoria(uint32_t direccion_logica, uint32_t tamanio);
+                manejar_escritura(socket_descriptor, &recibido);
                 break;
                 case OP_LEER_MEMORY_STICK:
-            // leer_memoria(uint32_t direccion_logica, uint32_t tamanio);
+                manejar_lectura(socket_descriptor, &recibido);
+                break;
+                case OP_MEM_ALLOC:
+                manejar_solicitud_alloc(socket_descriptor, &recibido);
+                break;
+                case OP_MEM_FREE:
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
+                bool ok = eliminar_segmento(pid, id_segmento);
+                Paquete respuesta;
+                respuesta.operacion = ok ? EXITO_MEM_FREE : ERROR_MEM_FREE;
+                crear_buffer(&respuesta.payload);
+                enviar_paquete(socket_descriptor, &respuesta);
+                destruir_buffer(&respuesta.payload);
                 break;
                 default:
                     log_warning(logger, "Operación desconocida: %d", recibido.operacion);
