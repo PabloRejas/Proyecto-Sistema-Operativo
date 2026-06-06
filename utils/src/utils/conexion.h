@@ -54,6 +54,9 @@ typedef enum{
     OP_SOLICITAR_COMPACTACION,
     OP_INICIAR_COMPACTACION,
     OP_COMPACTACION_FINALIZADA,
+
+    ERR_SEG_FAULT,
+    EXITO_LECTURA,
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */

@@ -159,3 +159,25 @@ static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
     destruir_buffer(&respuesta.payload);
 
 }
+
+static void manejar_lectura(int socket_cliente, Paquete* paquete){
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+    uint32_t direccion_logica = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio = buffer_leer_uint32(&paquete->payload);
+
+    bool seg_fault = false;
+    void* datos_leidos = leer_memoria(pid, direccion_logica, tamanio, &seg_fault);
+
+    Paquete respuesta;
+    respuesta.operacion = seg_fault ? ERR_SEG_FAULT : EXITO_LECTURA;
+    crear_buffer(&respuesta.payload);
+    if(seg_fault){
+        log_error(logger, "## PID %u - SEGFAULT en lectura de memoria. Dir. Lógica: %u - Tamaño: %u", pid, direccion_logica, tamanio);
+        buffer_agregar_uint32(&respuesta.payload, 0); // No se leen bytes
+    } else {
+        buffer_agregar_uint32(&respuesta.payload, tamanio); // Agrego el tamaño
+    }
+    enviar_paquete(socket_cliente, &respuesta);
+    destruir_buffer(&respuesta.payload);
+    free(datos_leidos);
+}
