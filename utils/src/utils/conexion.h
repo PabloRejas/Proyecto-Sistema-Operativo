@@ -57,6 +57,7 @@ typedef enum{
 
     ERR_SEG_FAULT,
     EXITO_LECTURA,
+    EXITO_ESCRITURA,
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */

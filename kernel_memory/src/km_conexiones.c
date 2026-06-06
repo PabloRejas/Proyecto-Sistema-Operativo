@@ -181,3 +181,21 @@ static void manejar_lectura(int socket_cliente, Paquete* paquete){
     destruir_buffer(&respuesta.payload);
     free(datos_leidos);
 }
+
+static void manejar_escritura(int socket_cliente, Paquete* paquete){
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+    uint32_t direccion_logica = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio = buffer_leer_uint32(&paquete->payload);
+    void* datos_a_escribir = buffer_leer_string(&paquete->payload);
+
+    bool exito = escribir_memoria(pid, direccion_logica, datos_a_escribir, tamanio);
+    free(datos_a_escribir);
+    
+    Paquete respuesta;
+    crear_buffer(&respuesta.payload);
+    
+    respuesta.operacion = exito ? EXITO_ESCRITURA : ERR_SEG_FAULT;
+    
+    enviar_paquete(socket_cliente, &respuesta);
+    destruir_buffer(&respuesta.payload);
+}
