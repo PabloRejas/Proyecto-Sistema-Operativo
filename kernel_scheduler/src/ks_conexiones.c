@@ -89,7 +89,7 @@ if(!recibir_paquete(socket_descriptor, &handshake)) return;
 switch(handshake.operacion){
     case HANDSHAKE_CPU: {
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
-        log_info(logger, "## CPU %u conectada", id_cpu);
+        log_info(logger, "## CPU %u Conectada", id_cpu);
         registrar_cpu(id_cpu, socket_descriptor); //lucas(26/5): sin esto el planificado no lo "ve"
         break;
     }
@@ -169,7 +169,7 @@ while(1){
             char *nombre_mutex = buffer_leer_string(&paquete.payload);
             (void)id_cpu; //lucas(26/5): a todos los que casteo a vacio "(void)etc..." es para que me deje de tirar warning por no usarla xd
 
-            log_info(logger, "## (%u) - SOlicito syscall: MUTEX", pid);
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
 
             mutex_init(nombre_mutex);
             free(nombre_mutex);
@@ -280,8 +280,11 @@ while(1){
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
 
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-            log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
-
+            if (proceso->estado == ESTADO_SUSP_BLOCKED) {
+                log_info(logger, "## (%u) finalizo IO y pasa a SUSP. READY", pid);
+            } else {
+                log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
+            }
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez
             evaluar_desalojo_por_prioridad(proceso);
@@ -318,6 +321,14 @@ while(1){
         
             free(path_archivo);
             break;
+        } //lucas(6/6): KM me avisa q se cayo un MS y la memoria quedo corrupta, hay q matar TODO y cerrar el KS
+        case MEMORIA_CORRUPTA: {
+            log_warning(logger, "Memoria corrupta detectada -- iniciando BSOD"); //para el debugging
+
+            finalizar_todos_los_procesos_con("BSOD");
+            //el TP dice q el KS se cierra despues de BSOD,no q sigue ejecutando
+            log_info(logger, "Kernel Scheduler finalizando por BSOD");
+            exit(EXIT_FAILURE);
         }
         //lucas(27/5): KM me pide desalojar todas las CPUs antes de compactar
         case PEDIDO_COMPACTACION: {

@@ -272,3 +272,45 @@ void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado){
     }
     pthread_mutex_unlock(&mutex_cpus_conectadas);
 }
+//~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/*LUCAS(6/6): funcion q recorre TODAS las colas del KS y finaliza cada proceso q encuentre
+La idea es q sea generica con el motivo, asi tambien la podemos usar despues para otros casos
+(ej: SYSCALL_EXIT podria llamar a una version indivisual, o cierre del sistema), por ahora la uso solo BSOD*/
+void finalizar_todos_los_procesos_con(const char *motivo) {
+
+    //lucas(6/6): cierre interno, cambio estado a EXIT y loggeo, lo uso por cada cola via list_iterate
+    void finalizar_proceso_actual(void *elemento) {
+        t_proceso *proceso_actual = elemento;
+        cambiar_estado_proceso(proceso_actual, ESTADO_EXIT);
+        log_info(logger, "## (%u) finalizó su ejecución con motivo de %s", proceso_actual->pid, motivo);
+    }
+    //lucas(6/6): cola NEW, los q estaban esperando ser planificados -----------------------------------------
+    pthread_mutex_lock(&mutex_cola_new);
+    list_iterate(cola_new, finalizar_proceso_actual);//commons, similar al list_destroy_and_destroy_elements 
+    pthread_mutex_unlock(&mutex_cola_new);
+    //lucas(6/6): cola READY ----------------------------------------- ----------------------------------------
+    //si el algoritmo es CMN tengo N colas, sino tengo 1 sola (FIFO/RR)
+    if (strcmp(planificador_algoritmo, "CMN") == 0) {
+        for (uint32_t i = 0; i < cantidad_colas_cmn; i++) {
+            t_list *cola_de_prioridad = list_get(colas_ready_cmn, i);
+            list_iterate(cola_de_prioridad, finalizar_proceso_actual);
+        }
+    } else {
+        pthread_mutex_lock(&mutex_cola_ready);
+        list_iterate(cola_ready, finalizar_proceso_actual);
+        pthread_mutex_unlock(&mutex_cola_ready);
+    }
+    //lucas(6/6): cola NEW, los q estan esperando IO o MUTEX -----------------------------------------
+    pthread_mutex_lock(&mutex_cola_blocked);
+    list_iterate(cola_blocked, finalizar_proceso_actual);
+    pthread_mutex_unlock(&mutex_cola_blocked);
+    //lucas(6/6): procesos en EXEC, estos viven en el dictionary procesos_en_exec (no en una lista)
+    //hago un wrapper distinto porq dictionary_iterator pasa (clave, valor), distinto a list_iterate q pasa solo (valor)
+    pthread_mutex_lock(&mutex_exec);
+    void finalizar_proceso_del_dict(char *clave, void *elemento) { 
+        finalizar_proceso_actual(elemento); //ignoro la clave (que era el id_cpu como string)
+    }
+    dictionary_iterator(procesos_en_exec, finalizar_proceso_del_dict);   //commons xd
+    pthread_mutex_unlock(&mutex_exec);
+
+}

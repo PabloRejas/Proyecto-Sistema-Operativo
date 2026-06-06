@@ -29,5 +29,5 @@ void inicializar_kernel_scheduler(int argc, char **argv) {
     log_info(logger, "Algoritmo: %s | quantum: %u", planificador_algoritmo, quantum_rr);
 
     char *valor = config_get_string_value(config, "QUEUE_PREEMPTION");
-    desalojo_entre_colas = (strcmp(valor, "TRUE") == 0);
+    desalojo_entre_colas = (valor != NULL && strcmp(valor, "TRUE") == 0);
 }

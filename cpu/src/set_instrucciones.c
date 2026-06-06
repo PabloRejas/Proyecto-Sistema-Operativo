@@ -102,6 +102,7 @@ void instruccion_mov_in(char **operandos) {
 
     TamanioRegistro tamanio_registro;
     void *registro_datos = obtener_registro(operandos[0], &tamanio_registro);
+    (void)registro_datos; //lucas(6/6): me tiraba warning por consola, lo silencie xd
 
     if (tamanio_registro == REGISTRO_8) {
 
@@ -203,11 +204,13 @@ void syscall_sleep(char **operandos) {
 void syscall_stdin(char **operandos) {
     uint32_t direccion = strtoull(operandos[0], NULL, 10);
     uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
+    (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
     pedir_io("STDIN", direccion); // y el tamaño?? xd
 }
 void syscall_stdout(char **operandos) {
     uint32_t direccion = strtoull(operandos[0], NULL, 10);
     uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
+    (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
     pedir_io("STDOUT", direccion); // y el tamaño?? xd
 }
 
