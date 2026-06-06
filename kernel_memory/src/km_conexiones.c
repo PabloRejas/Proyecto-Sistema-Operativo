@@ -102,3 +102,60 @@ void* thread_atender_cliente(void *arg) {
     liberar_conexion(socket_cliente);
     return NULL;
 }
+
+/**
+ * 
+ */
+static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
+    uint32_t pid = buffer_leer_uint32(&paquete->payload);
+    uint32_t id_segmento = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio = buffer_leer_uint32(&paquete->payload);
+
+    log_info(logger, "## PID %u - Solicitud MEM_ALLOC - ID Segmento: %u - Tamaño: %u", pid, id_segmento, tamanio);
+
+
+    t_alloc_result resultado = crear_segmento(pid, id_segmento, tamanio);
+
+    // Bucle de compactacion
+    if(resultado == ALLOC_NEED_COMPACTION){
+        if(socket_kernel_scheduler == -1){
+            log_error(logger, "## Error: No se puede compactar porque el Kernel Scheduler no está conectado");
+            enviar_codigo(socket_cliente, ALLOC_NOT_OK);
+            return;
+        }
+
+        // Notificar scheduler la necesidad de compactar
+        Paquete peticion_compactacion;
+        peticion_compactacion.operacion = OP_SOLICITAR_COMPACTACION;
+        crear_buffer(&peticion_compactacion.payload);
+        enviar_paquete(socket_kernel_scheduler, &peticion_compactacion);
+        destruir_buffer(&peticion_compactacion.payload);
+
+        // Esperar confirmacion de desalojo de CPUs
+        Paquete confirmacion;
+        esperar_paquete(&confirmacion, OP_INICIAR_COMPACTACION, socket_kernel_scheduler);
+        liberar_paquete(&confirmacion);
+
+        // Ejecutar la compactacion
+        realizar_compactacion();
+
+        // Notificar al scheduler que finalizamos la compactacion
+        Paquete fin_compactacion;
+        fin_compactacion.operacion = OP_COMPACTACION_FINALIZADA;
+        crear_buffer(&fin_compactacion.payload);
+        enviar_paquete(socket_kernel_scheduler, &fin_compactacion);
+        destruir_buffer(&fin_compactacion.payload);
+
+        // Reintentar la asignacion del segmento (Deberia dar ALLOC_OK)
+        resultado = crear_segmento(pid, id_segmento, tamanio);
+    }
+
+    // Responder el resultado
+    Paquete respuesta;
+    respuesta.operacion = resultado == ALLOC_OK ? ALLOC_OK : ALLOC_NOT_OK;
+    crear_buffer(&respuesta.payload);
+    buffer_agregar_uint32(&respuesta.payload, resultado);
+    enviar_paquete(socket_cliente, &respuesta);
+    destruir_buffer(&respuesta.payload);
+
+}

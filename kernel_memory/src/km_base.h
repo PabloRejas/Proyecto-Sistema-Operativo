@@ -58,7 +58,8 @@ typedef enum {
     ALLOC_NEED_COMPACTION, // Sin espacio contiguo, pero si total (Requiere compactación)
     ALLOC_OUT_OF_MEMORY, // Sin espacio suficiente total
     ALLOC_ERROR_PID_NOT_FOUND, // No se encontró el PID del proceso
-    ALLOC_STRATEGY_NOT_FOUND // Estrategia de asignación no reconocida
+    ALLOC_STRATEGY_NOT_FOUND, // Estrategia de asignación no reconocida
+    ALLOC_NOT_OK // Error general al asignar segmento
 } t_alloc_result;
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~DECLARACION/FIRMA DE FUNCIONES  +~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
