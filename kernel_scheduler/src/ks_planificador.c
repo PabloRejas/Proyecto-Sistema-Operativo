@@ -10,6 +10,8 @@ bool flag_planificacion_pausada = false;
 //lucas(27/5): lista temporal con los procesos deslojados, al final de la comptacion los reencolo
 // al principio de READY segun el tp
 static t_list *procesos_desalojados_compactacion = NULL;
+static void solicitar_suspension_a_km(uint32_t pid);
+
 
 
 void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
@@ -313,4 +315,56 @@ void finalizar_todos_los_procesos_con(const char *motivo) {
     dictionary_iterator(procesos_en_exec, finalizar_proceso_del_dict);   //commons xd
     pthread_mutex_unlock(&mutex_exec);
 
+}
+// ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ TIMER DE SUSPENSION (BLOCK --> SUSP. BLOCK)~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/*lucas(6/6): cita " por cada Proceso que entre al estado BLOCK, se deberá esperar un tiempo determinado por archivo de
+ configuración. Si al transcurrir dicho tiempo el Proceso aún continúa en estado BLOCK, se lo deberá mover al estado SUSP. BLOCK" 
+ aprovecho q el patron es EL MISMO q el timer quantum (bucle_temporizador_quantum)*/
+typedef struct {
+    uint32_t pid;
+} t_temporizador_suspension;
+
+static void *bucle_timer_suspension(void *arg) {
+    t_temporizador_suspension *temporizador = arg;
+    usleep(suspension_timeout * 1000); 
+    //lucas(6/6):chequeo si el proceso TODAVIA esta en cola_blocked. si si --> suspender, si no --> fantasma xd  
+    pthread_mutex_lock(&mutex_cola_blocked);
+    //uso list_remove_by_condition de commons (mismo patron q en sacar_de_blocked_por_pid
+    bool coincide_con_pid_temporizador(void *elemento) {
+        return ((t_proceso *)elemento)->pid == temporizador->pid;
+    }
+    t_proceso *proceso = list_remove_by_condition(cola_blocked, coincide_con_pid_temporizador);
+    pthread_mutex_unlock(&mutex_cola_blocked);
+
+    if (proceso != NULL) {
+        //lucas(6/6): sigue en BLOCK despues del timeout --> lo suspendo
+        //le aviso a KM q mueva los segmentos del proceso a SWAP (eso lo hace Pablo/Uri)
+
+        solicitar_suspension_a_km(proceso->pid);
+        //cambio estado y lo meto en la cola de suspendidos
+        cambiar_estado_proceso(proceso, ESTADO_SUSP_BLOCKED);  //emite el log "Pasa del estado..." :P
+        agregar_a_susp_blocked(proceso); 
+    }
+    free(temporizador);   
+    return NULL;
+}
+
+//lucas(6/6): le mando al KM q mueva los segmentos del proceso a SWAP
+static void solicitar_suspension_a_km(uint32_t pid) {
+    Paquete paquete;
+    crear_paquete(&paquete, SUSPENDER_PROCESO);
+    buffer_agregar_uint32(&paquete.payload, pid);
+    enviar_paquete(socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+}
+
+//lucas(6/6): la llama el switch del KS cuando un proceso entra a BLOCK
+//desde el case SYSCALL_IO y el case SYSCALL_MUTEX_LOCK (cuando devuelve false)
+
+void iniciar_temporizador_suspension(uint32_t pid) {
+    t_temporizador_suspension *temporizador = malloc(sizeof(t_temporizador_suspension));
+    temporizador->pid = pid;
+    pthread_t hilo;
+    pthread_create(&hilo, NULL, bucle_timer_suspension, temporizador);
+    pthread_detach(hilo);  
 }

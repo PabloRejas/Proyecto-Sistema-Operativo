@@ -27,4 +27,8 @@ void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado);
 
 //lucas(6/6): finaliza todos los procesos del sistema con el motivo dado (BSOD, etc...)
 void finalizar_todos_los_procesos_con(const char *motivo);
+
+//lucas(6/6): arranca un hilo timer al entrr un proceso a BLOCK, si sigue ahi despues
+//de SUSPENSION_TIMEOUT, lo mueve a SUSP. BLOCKED
+void iniciar_temporizador_suspension(uint32_t pid);
 #endif

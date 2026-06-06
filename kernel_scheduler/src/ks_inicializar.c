@@ -10,6 +10,8 @@ uint32_t quantum_rr = 0;
 t_dictionary *lista_mutexes = NULL;
 bool desalojo_entre_colas = false;
 
+uint32_t suspension_timeout = 0;
+
 void inicializar_kernel_scheduler(int argc, char **argv) {
     if (argc != 3){
         fprintf(stderr, "Uso: %s [Archivo Config] [Path al Proceso Inicial]\n", *argv);
@@ -27,6 +29,9 @@ void inicializar_kernel_scheduler(int argc, char **argv) {
 
     //lucas: para el debugging xd
     log_info(logger, "Algoritmo: %s | quantum: %u", planificador_algoritmo, quantum_rr);
+
+    suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
+    log_info(logger, "SUSPENSION_TIMEOUT cargado: %u ms", suspension_timeout);
 
     char *valor = config_get_string_value(config, "QUEUE_PREEMPTION");
     desalojo_entre_colas = (valor != NULL && strcmp(valor, "TRUE") == 0);

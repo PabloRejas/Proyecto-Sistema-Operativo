@@ -15,4 +15,6 @@ extern char *planificador_algoritmo;
 extern uint32_t quantum_rr;
 extern t_dictionary *lista_mutexes;
 
+//lucas(6/6): se lee de SUSPENSION_TIMEOUT del config, lo usa el timer 
+extern uint32_t suspension_timeout;
 #endif

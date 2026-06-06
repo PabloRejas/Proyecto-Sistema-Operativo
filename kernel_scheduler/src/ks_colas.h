@@ -70,4 +70,9 @@ t_proceso *sacar_de_blocked_por_pid(uint32_t pid);
 t_proceso *buscar_proceso_por_pid(uint32_t pid);
 //lucas(4/6): si el proceso esta en READY-CMN, lo saca de la cola vieja y lo mte en la nueva
 void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior);
+
+extern t_list *cola_susp_blocked;
+extern pthread_mutex_t mutex_susp_blocked;
+
+void agregar_a_susp_blocked(t_proceso *proceso);
 #endif

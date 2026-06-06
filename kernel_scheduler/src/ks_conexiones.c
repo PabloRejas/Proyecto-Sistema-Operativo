@@ -158,6 +158,7 @@ while(1){
             free(clave_cpu);
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
+            iniciar_temporizador_suspension(proceso->pid);
             despachar_io_a_dispositivo(dispositivo, proceso, argumento); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
 
             free(dispositivo);
@@ -192,6 +193,8 @@ while(1){
                 sacar_de_exec(clave_cpu);
                 free(clave_cpu);
                 cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
+                agregar_a_blocked(proceso);
+                iniciar_temporizador_suspension(proceso->pid);
             }
             // si fue true: mutex_lock le entrego el mutex al toque, el proceso sigue ejecutando, no hay q hacer nada xd
             free(nombre_mutex);
@@ -226,6 +229,10 @@ while(1){
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
+            if (proceso == NULL) { //ando probando los logs en si
+                log_warning(logger, "SYSCALL_EXIT pero el proceso %u no esta en EXEC (probable doble syscall de la CPU)", pid);
+                break;
+            }
             cambiar_estado_proceso(proceso, ESTADO_EXIT);
 
             log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCES", proceso->pid);
@@ -278,7 +285,6 @@ while(1){
         //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
         case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
-
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
             if (proceso->estado == ESTADO_SUSP_BLOCKED) {
                 log_info(logger, "## (%u) finalizo IO y pasa a SUSP. READY", pid);

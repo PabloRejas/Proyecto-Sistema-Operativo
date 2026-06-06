@@ -20,6 +20,9 @@ pthread_mutex_t mutex_cpus_conectadas;
 t_list *ios_conectadas = NULL;
 pthread_mutex_t mutex_ios_conectadas;
 
+t_list *cola_susp_blocked = NULL;
+pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
+
 
 void inicializar_colas(void){
     cola_new = list_create();
@@ -28,6 +31,7 @@ void inicializar_colas(void){
     procesos_en_exec = dictionary_create();
     cpus_conectadas = list_create();
     ios_conectadas = list_create();
+    cola_susp_blocked = list_create();
 
     pthread_mutex_init(&mutex_ios_conectadas, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
@@ -314,4 +318,11 @@ void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior){
     list_remove_by_condition(cola_de_prioridad_vieja, es_el_proceso_buscado);
     //lo meto en la cola de su prio nueva (al final, FIFO)
     agregar_a_ready_cmn(proceso);
+}
+
+//lucas(6/6): la llama el timer de suspension cuando un proceso lleva mas de SUSPENSION_TIMEOUT en BLOCK
+void agregar_a_susp_blocked(t_proceso *proceso) {
+    pthread_mutex_lock(&mutex_susp_blocked);
+    list_add(cola_susp_blocked, proceso);
+    pthread_mutex_unlock(&mutex_susp_blocked);
 }

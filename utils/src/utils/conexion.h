@@ -75,6 +75,9 @@ typedef enum{
     OK_SWAP,
     DATOS_BLOQUE_SWAP,
 
+    SUSPENDER_PROCESO, //lucas(6/6): KS-->KM: pasa los segmentos del proceso a SWAP
+    DESUSPENDER_PROCESO, //lucas(6/6): KS-->KM: restaura los segmentos desde SWAP
+
     // Marcos: tal vez??
     // ¿Cuáles son las interrupciones?
     //CHECK_INTERRUPT,
