@@ -3,6 +3,7 @@
 
 #include "ks_base.h"
 #include <commons/collections/list.h>
+#include <time.h>
 
 typedef enum {
     ESTADO_NEW,
@@ -20,6 +21,7 @@ typedef struct {
     estado_proceso estado;
     uint32_t quantum_restante;
     char *path_instrucciones;
+    time_t momento_suspension;
 } t_proceso;
 
 t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad); //lucas: puntero para que sobreviva en el heap

@@ -31,4 +31,7 @@ void finalizar_todos_los_procesos_con(const char *motivo);
 //lucas(6/6): arranca un hilo timer al entrr un proceso a BLOCK, si sigue ahi despues
 //de SUSPENSION_TIMEOUT, lo mueve a SUSP. BLOCKED
 void iniciar_temporizador_suspension(uint32_t pid);
+
+//lucas(6/6): la llama el case ESPACIO_LIBRE, ordena y des-suspende procesos de cola_susp_ready
+void intentar_desuspender_procesos(void);
 #endif

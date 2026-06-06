@@ -75,4 +75,11 @@ extern t_list *cola_susp_blocked;
 extern pthread_mutex_t mutex_susp_blocked;
 
 void agregar_a_susp_blocked(t_proceso *proceso);
+
+extern t_list *cola_susp_ready;
+extern pthread_mutex_t mutex_susp_ready;
+
+void agregar_a_susp_ready(t_proceso *proceso);
+t_proceso *sacar_de_susp_blocked_por_pid(uint32_t pid);
+t_proceso *sacar_de_susp_ready_por_pid(uint32_t pid);
 #endif

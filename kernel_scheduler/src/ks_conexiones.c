@@ -286,16 +286,27 @@ while(1){
         case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-            if (proceso->estado == ESTADO_SUSP_BLOCKED) {
-                log_info(logger, "## (%u) finalizo IO y pasa a SUSP. READY", pid);
-            } else {
-                log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
-            }
+            if (proceso != NULL) {
+            log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez
             evaluar_desalojo_por_prioridad(proceso);
             break;
         }
+        //lucas(6/6): si no estaba en BLOCKED, probablemente estaba en SUSP. BLOCKED (timeout disparo)
+            proceso = sacar_de_susp_blocked_por_pid(pid);
+            if (proceso != NULL) {
+             log_info(logger, "## (%u) finalizo IO y pasa a SUSP. READY", pid);
+            cambiar_estado_proceso(proceso, ESTADO_SUSP_READY);
+            agregar_a_susp_ready(proceso);
+            //ojo: NO va a READY directo, espera a q llegue ESPACIO_LIBRE para des-suspender
+            break;
+        }
+
+    //para el debugging, el proceso no esta ni en BLOCKED ni en SUSP. BLOCKED
+        log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
+         break;
+         }
         /*lucas(26/5): un proceso pide crear un hijo durante su ejecucion (tipo fork())
         ojo el padre NO se desaloja con esta syscall, sigue ejecutando como si nada
         por aca aca no toque procesos_en_exec ni el timer del quantum a diferencia de IO/MUTEX/EXIT*/
@@ -351,6 +362,14 @@ while(1){
             crear_paquete(&ok, FIN_COMPACTACION);
             enviar_paquete(socket_kernel_memory, &ok);
             liberar_paquete(&ok);
+            break;
+        }
+             //lucas(6/6): KM me avisa q se libero memoria --> intentar des-suspender procesos en cola_susp_ready
+        case ESPACIO_LIBRE: {
+             uint32_t espacio_disponible = buffer_leer_uint32(&paquete.payload);
+             log_info(logger, "Recibido ESPACIO_LIBRE de KM (%u bytes disponibles), intentando des-suspender", espacio_disponible);
+             (void)espacio_disponible;   //por ahora no lo uso para decidir, lo logueo nomas
+             intentar_desuspender_procesos();
             break;
         }
         case FIN_COMPACTACION: {

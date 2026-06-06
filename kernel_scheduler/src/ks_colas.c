@@ -23,6 +23,9 @@ pthread_mutex_t mutex_ios_conectadas;
 t_list *cola_susp_blocked = NULL;
 pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 
+t_list *cola_susp_ready = NULL;
+pthread_mutex_t mutex_susp_ready = PTHREAD_MUTEX_INITIALIZER;
+
 
 void inicializar_colas(void){
     cola_new = list_create();
@@ -32,6 +35,7 @@ void inicializar_colas(void){
     cpus_conectadas = list_create();
     ios_conectadas = list_create();
     cola_susp_blocked = list_create();
+    cola_susp_ready = list_create();
 
     pthread_mutex_init(&mutex_ios_conectadas, NULL);
     pthread_mutex_init(&mutex_cola_new, NULL);
@@ -325,4 +329,42 @@ void agregar_a_susp_blocked(t_proceso *proceso) {
     pthread_mutex_lock(&mutex_susp_blocked);
     list_add(cola_susp_blocked, proceso);
     pthread_mutex_unlock(&mutex_susp_blocked);
+}
+
+//lucas(6/6): la llama el case ESPACIO_LIBRE cuando un proceso suspendido termina su IO
+void agregar_a_susp_ready(t_proceso *proceso) {
+    pthread_mutex_lock(&mutex_susp_ready);
+    list_add(cola_susp_ready, proceso);
+    pthread_mutex_unlock(&mutex_susp_ready);
+}
+
+//lucas(6/6): busca y saca el proceso de cola_susp_blocked. Lo uso en IO_FINALIZADA
+//cuando el proceso q termino IO estaba suspendido
+t_proceso *sacar_de_susp_blocked_por_pid(uint32_t pid) {
+    pthread_mutex_lock(&mutex_susp_blocked);
+    t_proceso *encontrado = NULL;
+    for(int i = 0; i < list_size(cola_susp_blocked); i++){
+        t_proceso *proceso = list_get(cola_susp_blocked, i);
+        if(proceso->pid == pid){
+            encontrado = list_remove(cola_susp_blocked, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_blocked);
+    return encontrado;
+}
+
+//lucas(6/6): saca el proceso de cola_susp_ready (lo uso cuando lo des-suspendo)
+t_proceso *sacar_de_susp_ready_por_pid(uint32_t pid) {
+    pthread_mutex_lock(&mutex_susp_ready);
+    t_proceso *encontrado = NULL;
+    for(int i = 0; i < list_size(cola_susp_ready); i++){
+        t_proceso *proceso = list_get(cola_susp_ready, i);
+        if(proceso->pid == pid){
+            encontrado = list_remove(cola_susp_ready, i);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_susp_ready);
+    return encontrado;
 }

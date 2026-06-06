@@ -343,6 +343,7 @@ static void *bucle_timer_suspension(void *arg) {
         solicitar_suspension_a_km(proceso->pid);
         //cambio estado y lo meto en la cola de suspendidos
         cambiar_estado_proceso(proceso, ESTADO_SUSP_BLOCKED);  //emite el log "Pasa del estado..." :P
+        proceso->momento_suspension = time(NULL);   //lucas(6/6): para ordenar despues en cola_susp_ready
         agregar_a_susp_blocked(proceso); 
     }
     free(temporizador);   
@@ -358,6 +359,15 @@ static void solicitar_suspension_a_km(uint32_t pid) {
     liberar_paquete(&paquete);
 }
 
+//lucas(6/6): le pido al KM q restaure los segmentos del proceso desde SWAP a memoria
+static void solicitar_desuspension_a_km(uint32_t pid) {
+    Paquete paquete;
+    crear_paquete(&paquete, DESUSPENDER_PROCESO);
+    buffer_agregar_uint32(&paquete.payload, pid);
+    enviar_paquete(socket_kernel_memory, &paquete);
+    liberar_paquete(&paquete);
+}
+
 //lucas(6/6): la llama el switch del KS cuando un proceso entra a BLOCK
 //desde el case SYSCALL_IO y el case SYSCALL_MUTEX_LOCK (cuando devuelve false)
 
@@ -367,4 +377,47 @@ void iniciar_temporizador_suspension(uint32_t pid) {
     pthread_t hilo;
     pthread_create(&hilo, NULL, bucle_timer_suspension, temporizador);
     pthread_detach(hilo);  
+}
+
+//lucas(6/6): cita TP: "se evaluará primero el q lleve mayor tiempo suspendido"
+//numero MAS chico de prioridad = MAS prioritari
+//numero MAS chico de momento_suspension = MAS tiempo suspenddo
+static bool comparar_procesos_suspendidos(void *elemento_a, void *elemento_b) {
+    t_proceso *proceso_a = elemento_a;
+    t_proceso *proceso_b = elemento_b;
+
+    //lucas(6/6)primero comparo prioridad, el de menor prioridad va primero (mas prioritario)
+    if (proceso_a->prioridad != proceso_b->prioridad)
+        return proceso_a->prioridad < proceso_b->prioridad;
+
+    //lucas(6/6):empate de prioridad: el q lleva MAS tiempo suspendido va primero
+    //o sea el que tiene momento_suspension menor (se suspendio antes xd)
+    return proceso_a->momento_suspension < proceso_b->momento_suspension;
+}
+
+/*lucas(6/6): la llama el case ESPACIO_LIBRE en ks_conexiones.c cuando KM avisa q se libero memoria
+ordeno la cola_susp_ready por prioridad+antiguedad, recorro de mayor a menor prioridad y le pido a KM
+q des-suspenda. Si KM dice OK, paso el proceso a READY. Si no, lo dejo en cola_susp_ready esperando otro ESPACIO_LIBRE
+TP cita: "se recorrerán todos los Procesos suspendidos por orden de prioridad y se iran des-suspendiendo si
+cuentan con espacio disponible para re-crear todos sus segmentos"*/
+void intentar_desuspender_procesos(void) {
+    pthread_mutex_lock(&mutex_susp_ready);
+
+    //ordenar la cola usando list_sort de commons
+    list_sort(cola_susp_ready, comparar_procesos_suspendidos);
+
+    //lucas(6/6): recorrer y des-suspender cada uno, mando DESUSPENDER_PROCESO al KM en orden
+    //El KM real deberia responder OK/ERROR ponele, pero todavia no esta 
+    for (int i = 0; i < list_size(cola_susp_ready); i++) {
+        t_proceso *proceso = list_get(cola_susp_ready, i);
+        solicitar_desuspension_a_km(proceso->pid);
+        //lucas(6/6):por ahora confio en q el KM va a poder y lo paso a READY directo
+        cambiar_estado_proceso(proceso, ESTADO_READY);
+        proceso->momento_suspension = 0;//limpio
+        agregar_a_ready(proceso);
+    }
+    //lucas(6/6):limpio la cola  todos los q estaban se fueron a READY
+    list_clean(cola_susp_ready);
+
+    pthread_mutex_unlock(&mutex_susp_ready);
 }
