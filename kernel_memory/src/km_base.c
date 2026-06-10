@@ -876,6 +876,9 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
         return false;
     }
 
+    // Mutex a la memoria - Hago antes para asegurar que entre que desbloqueo un mutex y bloqueo el otro no hay condicion de carrera
+    pthread_mutex_lock(&mutex_memoria);
+
     uint32_t dir_fisica_global = segmento->base + desplazamiento;
     // Se libera el mutex una vez se traduce la direccion
 
@@ -885,8 +888,6 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
     log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
 
     // Algoritmo de fragmentacion y acceso a memory sticks
-    // Mutex a la memoria
-    pthread_mutex_lock(&mutex_memoria);
     uint32_t dir_actual = dir_fisica_global;
     uint32_t restante = tamanio;
 
@@ -941,17 +942,18 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
     /**
      * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
      * TODO: Conectar con Memory Stick para hacerle el pedido de la lectura
-     * TODO: Agregar semaforos para proteger recursos compartidos globales
      */
     *seg_fault = false;
 
     // Buscar el proceso
     char* key = string_itoa(pid);
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
     free(key);
 
     if (proceso == NULL){
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        pthread_mutex_unlock(&mutex_procesos);
         return NULL;
     }
 
@@ -965,10 +967,16 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
     if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
         log_error(logger, "Error: SEGFAULT en lectura. Dir Lógica: %u, Tamaño: %u", direccion_logica, tamanio);
         *seg_fault = true;
+        pthread_mutex_unlock(&mutex_procesos);
         return NULL;
     }
+    // Mutex para proteger la memoria global bloqueo antes de liberar para no causar deadlock
+    pthread_mutex_lock(&mutex_memoria);
 
     uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    //Liberamos despues de traducir
+    pthread_mutex_unlock(&mutex_procesos);
+    
     void* buffer_resultado = malloc(tamanio);
     uint32_t bytes_leidos = 0;
 
@@ -987,6 +995,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
             log_error(logger, "Error: Dirección física global %u no pertenece a ningun Memory Stick", dir_actual);
             free(buffer_resultado);
             *seg_fault = true;
+            pthread_mutex_unlock(&mutex_memoria);
             return NULL;
         }
 
@@ -994,22 +1003,19 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
         uint32_t a_leer = (restante < disponibles) ? restante : disponibles;
         uint32_t dir_local = dir_actual - stick->base_global;
 
-        // Enviar solicitud de lectura al memory stick
-        void* fragmento_leido = malloc(a_leer);
+        // Aritmetica de punteros directamente sobre el buffer de la salida
+        uint8_t* destino_actual = (uint8_t*)buffer_resultado + bytes_leidos;
 
         // Mock de lectura
         // recibir_lectura_ms(stick->socket, dir_actual, a_leer, fragmento_leido);
         // recv(stick->socket, (uint8_t*)buffer_resultado + bytes_leidos, a_leer, 0);
-        memset((uint8_t*)buffer_resultado + bytes_leidos, 0, a_leer);
-
-        // Copiar los bytes leidos del stick al buffer
-        memcpy((uint8_t*)buffer_resultado + bytes_leidos, fragmento_leido, a_leer);
-        free(fragmento_leido);
+        memset(destino_actual, 0, a_leer);
 
         bytes_leidos += a_leer;
         dir_actual += a_leer;
         restante -= a_leer;
     }
+    pthread_mutex_unlock(&mutex_memoria);
     return buffer_resultado;
 }
 
