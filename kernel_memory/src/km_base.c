@@ -1144,10 +1144,14 @@ static void _recolectar_segmentos_diccionario(char* key, void* value){
 void realizar_compactacion(void) {
     /**
      * TODO: Consultar si los segmentos NO pueden compartirse por dos procesos distintos
-     * TODO: Implementar como voy a mover los datos fisicos en los memory sticks
-     * TODO: Implementar mutex que modifican estructuras globales (lista global de huecos de memoria)
      */
     log_info(logger, "## Iniciando compactacion fisica de memoria... ");
+
+    //Aplico los mutex
+    pthread_mutex_lock(&mutex_procesos);
+    pthread_mutex_lock(&mutex_memoria);
+
+
 
     t_list* segmentos_activos = list_create();
 
@@ -1207,6 +1211,9 @@ void realizar_compactacion(void) {
     if(delay > 0){
         usleep(delay * 1000);
     }
+
+    pthread_mutex_unlock(&mutex_memoria);
+    pthread_mutex_unlock(&mutex_procesos);
 
     log_info(logger, "## Compactacion de memoria finalizada");
 }
