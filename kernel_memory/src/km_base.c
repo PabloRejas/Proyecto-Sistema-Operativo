@@ -369,9 +369,9 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     if (proceso == NULL) {
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
         // Libero el mutex ante un error
-        pthread_mutex_unlock(&mutex_procesos)
+        pthread_mutex_unlock(&mutex_procesos);
         // Libero el mutex ante un error
-        pthread_mutex_unlock(&mutex_procesos)
+        pthread_mutex_unlock(&mutex_procesos);
         return ALLOC_ERROR_PID_NOT_FOUND;
     }
 
@@ -380,10 +380,10 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     t_hueco_de_memoria* hueco_elegido = NULL;
 
     // Mutex para modificar huecos y sticks
-    phtread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_memoria);
 
     // Mutex para modificar huecos y sticks
-    phtread_mutex_lock(&mutex_memoria);
+    pthread_mutex_lock(&mutex_memoria);
 
     if (strcmp(estrategia, "BEST") == 0) {
         hueco_elegido = buscar_best_fit(tamanio);
@@ -391,10 +391,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         hueco_elegido = buscar_worst_fit(tamanio);
     } else {
         log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
-        phtread_mutex_unlock(&mutex_memoria);
-        phtread_mutex_unlock(&mutex_procesos);
-        phtread_mutex_unlock(&mutex_memoria);
-        phtread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        pthread_mutex_unlock(&mutex_procesos);
         return ALLOC_STRATEGY_NOT_FOUND;
     }
 
@@ -419,10 +417,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
             free(hueco_elegido);
         }
         log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
-        phtread_mutex_unlock(&mutex_memoria);
-        phtread_mutex_unlock(&mutex_procesos);
-        phtread_mutex_unlock(&mutex_memoria);
-        phtread_mutex_unlock(&mutex_procesos);
+        pthread_mutex_unlock(&mutex_memoria);
+        pthread_mutex_unlock(&mutex_procesos);
         return ALLOC_OK;
     }
 
@@ -439,24 +435,20 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         //uint32_t total_libre = memoria_total_libre();
         // Calculo de memoria total provisorio hasta solucionar deadlock
         uint32_t total_libre = 0;
-        for (int i = 0; i < list_size(t_hueco_de_memorias): i++){
+        for (int i = 0; i < list_size(t_hueco_de_memorias); i++){
             t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
             total_libre += hueco->tamanio;
         }
         // ---
         if (total_libre >= tamanio) {
             log_info(logger, "## PID %u - MEM_ALLOC ID: %u requiere compactacion. (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
-            phtread_mutex_unlock(&mutex_memoria);
-            phtread_mutex_unlock(&mutex_procesos);
-            phtread_mutex_unlock(&mutex_memoria);
-            phtread_mutex_unlock(&mutex_procesos);
+            pthread_mutex_unlock(&mutex_memoria);
+            pthread_mutex_unlock(&mutex_procesos);
             return ALLOC_NEED_COMPACTION;
         } else {
             log_error(logger, "## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
-            phtread_mutex_unlock(&mutex_memoria);
-            phtread_mutex_unlock(&mutex_procesos);
-            phtread_mutex_unlock(&mutex_memoria);
-            phtread_mutex_unlock(&mutex_procesos);
+            pthread_mutex_unlock(&mutex_memoria);
+            pthread_mutex_unlock(&mutex_procesos);
             return ALLOC_OUT_OF_MEMORY;
         }
     }
@@ -473,11 +465,15 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
      */
     // Buscar el proceso
     char* key = string_itoa(pid);
+    // Mutex a procesos para modificar la tabla
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
     free(key);
 
      if (proceso == NULL) {
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        // Ante un error lo liberamos
+        pthread_mutex_unlock(&mutex_procesos);
         return false;
     }
 
@@ -498,6 +494,8 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     // Validar que pasa si el segmento no existe
     if(segmento_a_eliminar == NULL){
         log_error(logger, "Error en eliminar segmento: No se encontró en PID %u el segmento ID %u solicitado",pid, id_segmento);
+        // Ante un error liberamos el mutex
+        pthread_mutex_unlock(&mutex_procesos);
         return false;
     }
 
@@ -507,15 +505,23 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
     list_remove(tabla, index_a_eliminar);
     free(segmento_a_eliminar);
- 
+    // Liberamos el mutex de procesos
+    pthread_mutex_unlock(&mutex_procesos);
+
     // Crear un hueco libre en la memoria global con el espacio liberado
     t_hueco_de_memoria* nuevo_hueco = malloc(sizeof(t_hueco_de_memoria));
     nuevo_hueco->base = base_global;
     nuevo_hueco->tamanio = tamanio;
+
+    // Mutex a la lista de huecos de memoria
+    pthread_mutex_lock(&mutex_memoria);
     list_add(t_hueco_de_memorias, nuevo_hueco);
 
     // consolidar y loggear
     consolidar_huecos();
+
+    // Liberamos el mutex de memoria
+    pthread_mutex_unlock(&mutex_procesos);
 
     log_info(logger, "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
     
