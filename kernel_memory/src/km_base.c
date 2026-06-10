@@ -456,12 +456,9 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
 
 bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     /**
-     * Posible proble en la concurrencia en la lista global hueco de memorias
-     * TODO: Agregar semaforos para garantizar la concurrencia del recurso compartido
-     * 
+     * TODO: Refactor en la busqueda del hueco_a_eliminar usando las commons 
      * Existe la funcion de commons void * 	list_remove_by_condition (t_list *self, bool(*condition)(void *))
      * Que remueve el primer elemento de la lista que haga que condition devuelva true.
-     * TODO: Refactor en la busqueda del hueco_a_eliminar usando las commons 
      */
     // Buscar el proceso
     char* key = string_itoa(pid);
@@ -850,17 +847,18 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
     /**
      * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
      * TODO: Conectar con Memory Stick para hacerle el pedido de la escritura
-     * TODO: Agregar semaforos para proteger recursos compartidos globales (lista de procesos, lista de huecos de memoria, lista de memory sticks)
      */
 
 
     // Buscar el proceso
     char* key = string_itoa(pid);
+    pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
     free(key);
 
     if (proceso == NULL){
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+        pthread_mutex_unlock(&mutex_procesos);
         return false;
     }
 
@@ -874,15 +872,21 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
     // Validacion SEG_FAULT
     if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
         log_error(logger, "Error: SEGFAULT en escritura de proceso %u. Dir Lógica: %u, Tamaño: %u", pid, direccion_logica, tamanio);
+        pthread_mutex_unlock(&mutex_procesos);
         return false;
     }
 
     uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    // Se libera el mutex una vez se traduce la direccion
+
+    pthread_mutex_unlock(&mutex_procesos);
     uint32_t bytes_escritos = 0;
 
     log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
 
     // Algoritmo de fragmentacion y acceso a memory sticks
+    // Mutex a la memoria
+    pthread_mutex_lock(&mutex_memoria);
     uint32_t dir_actual = dir_fisica_global;
     uint32_t restante = tamanio;
 
@@ -890,6 +894,7 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
         t_memory_stick* stick = buscar_stick(dir_actual);
         if(stick == NULL){
             log_error(logger, "Error: Dirección física global %u no pertenece a ningun Memory Stick", dir_actual);
+            pthread_mutex_unlock(&mutex_memoria);
             return false;
         }
 
@@ -906,6 +911,7 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
         dir_actual += a_escribir;
         restante -= a_escribir;
     }
+    pthread_mutex_unlock(&mutex_memoria);
     return true;
 }
 
