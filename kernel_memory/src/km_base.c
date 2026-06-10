@@ -1252,13 +1252,16 @@ void realizar_compactacion(void) {
 
 
 
-// Manejador de SIGINT (Ctrl+C).
-// Cuando se recibe la señal, interrumpe lo que sea que este haciendo el proceso
-// y ejecuta esta funcion. Por eso debe ser minima: solo poner la flag a 0.
-// No se puede llamar malloc, printf, ni casi nada dentro de un signal handler.
+// Al recibir Ctrl+C, cerramos el socket servidor.
+// Esto hace que accept() falle inmediatamente con un error,
+// lo cual desbloquea el esperar_cliente y permite salir del loop.
+// No podemos llamar funciones complejas aqui, pero close() esta permitido
+// en signal handlers segun POSIX.
 static void manejador_sigint(int sig) {
     km_ejecutando = 0;
+    close(socket_servidor); // desbloquea el accept() inmediatamente
 }
+
 
 // Registra el manejador de señales y retorna un puntero a la flag de ejecucion.
 // Se llama una sola vez al inicio del main, antes del loop.
