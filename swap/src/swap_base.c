@@ -3,9 +3,11 @@
 uint32_t tamanio_total;
 uint32_t tamanio_bloque;
 FILE* archivo_swap;
-
+pthread_mutex_t mutex_archivo_swap = PTHREAD_MUTEX_INITIALIZER;
 
 void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
+
+    pthread_mutex_lock(&mutex_archivo_swap);
     //calculo la cantidad total de bloques disponibles en el swap
     uint32_t max_bloques = tamanio_total / tamanio_bloque;
 
@@ -30,12 +32,15 @@ void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
     fflush(archivo);
 
     log_info(logger, "## Escritura del bloque: %u", bloque);
+
+    pthread_mutex_unlock(&mutex_archivo_swap);
 }
 
 
 
 void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
+    pthread_mutex_lock(&mutex_archivo_swap);
     uint32_t max_bloques = tamanio_total / tamanio_bloque;
 
     if (bloque >= max_bloques) {
@@ -57,6 +62,7 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
     }
 
     log_info(logger, "## Lectura del bloque: %u", bloque);
+    pthread_mutex_unlock(&mutex_archivo_swap);
 }
 
    void atender_kernel_memory(int socket_kernel_memory){
@@ -75,12 +81,12 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
             case ESCRIBIR_BLOQUE_SWAP:
             {
                 uint32_t numero_bloque =buffer_leer_uint32(&paquete.payload);
+                uint32_t cantidad_bytes = buffer_leer_uint32(&paquete.payload); // leer el tamaño real
+                void* datos = calloc(1, tamanio_bloque); // calloc: el bloque va limpio si es parcial
 
-                void* datos =malloc(tamanio_bloque);
+                buffer_leer(&paquete.payload, datos, cantidad_bytes); // leer solo lo que mandaron
 
-                buffer_leer(&paquete.payload, datos,tamanio_bloque);
-
-                escribir_bloque(archivo_swap,numero_bloque,datos);
+                escribir_bloque(archivo_swap, numero_bloque, datos);
 
                 free(datos);
 
@@ -100,7 +106,8 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
             case LEER_BLOQUE_SWAP:
             {
                 uint32_t numero_bloque = buffer_leer_uint32(&paquete.payload);
-
+                uint32_t cantidad_bytes = buffer_leer_uint32(&paquete.payload); // KM manda cuánto necesita
+                
                 void* datos = malloc(tamanio_bloque);
 
                 leer_bloque(archivo_swap,numero_bloque,datos);
@@ -111,7 +118,7 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
                 crear_buffer(&respuesta.payload);
 
-                buffer_agregar(&respuesta.payload,datos,tamanio_bloque);
+                buffer_agregar(&respuesta.payload, datos, cantidad_bytes); //  mandar solo lo pedido
 
                 enviar_paquete(socket_kernel_memory,&respuesta);
 

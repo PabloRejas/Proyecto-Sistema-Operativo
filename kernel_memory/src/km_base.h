@@ -5,6 +5,8 @@
 #include <pthread.h>
 #include <utils/base.h>
 #include <utils/compartidos/registros.h>
+#include <signal.h>
+
 
 //variables globales
 extern t_config *config;
@@ -23,6 +25,7 @@ extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
 //se manejo los bloques de swap como un bitmap, donde cada bit representa un bloque de swap, y su valor indica si el bloque está libre (0) o ocupado (1)
 extern t_bitarray* bitmap_swap;
 extern char* algoritmo_asignacion; //BEST FIT o WORST FIT, del config: ALLOCATION_STRATEGY
+volatile sig_atomic_t* inicializar_señales(void); 
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 
@@ -83,7 +86,7 @@ char* obtener_instruccion(uint32_t pid, uint32_t pc);
 //REGISTRO DE UN MEMORY STICK dado su fd y tamaño CONECTADO AL KERNEL MEMORY
 void registrar_memory_stick(int socket_MS, uint32_t tamanio);
 
-uint32_t calcular_base_global(uint32_t nuevo_size);
+uint32_t calcular_base_global(uint32_t nuevo_tamanio);
 
 //BUSCAR MEMORY STICK CORRESPONDIENTE A UNA DIRECCION LOGICA GLOBAL 
 t_memory_stick* buscar_stick(uint32_t direccion_global);
@@ -140,8 +143,12 @@ uint32_t memoria_total_libre();
 
 //-----------------FUNCIONES PARA LA COMPACTACION------------------------//
 void realizar_compactacion(void);
-//-----------FUNCIONES DE SWAPPING Y MANEJO DE MEMORIA VIRTUAL---------------//
 
+//-----------FUNCIONES DE SWAPPING Y MANEJO DE MEMORIA VIRTUAL---------------//
+// Suspende un proceso, copiando sus segmentos a SWAP y liberando su espacio en memoria principal.
+void suspender_proceso(uint32_t pid);
+// Restaura un proceso suspendido, recuperando sus segmentos desde SWAP y reservando espacio en memoria principal.
+void desuspender_proceso(uint32_t pid);
 // Suspende un segmento, copia su contenido a SWAP bloque por bloque
 // y luego libera el espacio ocupado en memoria principal.
 void suspender_segmento(t_segmento* segmento);
@@ -184,5 +191,7 @@ void destruir_proceso(void* proceso);
 void liberar_procesos();
 //liberacion de memoria de un memory_stick
 void destruir_memory_stick(void* memory_stick);
+
+//void mock_crear_proceso(uint32_t pid, char* path);
 
 #endif

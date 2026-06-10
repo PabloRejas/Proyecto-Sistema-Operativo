@@ -1,4 +1,6 @@
 #include "km_base.h"
+#include <signal.h>
+#include <errno.h>
 
 t_dictionary* procesos;
 t_list* memory_sticks;
@@ -12,6 +14,10 @@ uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
 t_bitarray* bitmap_swap = NULL;
 
+// Variable global que controla el loop principal.
+// volatile: el compilador no puede cachearla en un registro, la lee de memoria real en cada iteracion.
+// sig_atomic_t: garantiza que la escritura/lectura es atomica a nivel hardware, seguro desde un signal handler.
+static volatile sig_atomic_t km_ejecutando = 1;
 
 // Prototipos
 static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento);
@@ -35,11 +41,15 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     if (file == NULL) {
         log_error(logger, "No se pudo abrir el archivo: %s", path_completo);
         free(path_completo);
+        list_destroy(proceso->instrucciones);
+        list_destroy(proceso->contexto_de_ejecucion->tabla_segmentos);
+        free(proceso->contexto_de_ejecucion);                       
+        free(proceso->path_instrucciones);
         free(proceso);
         return NULL;
     }
     free(path_completo);
-
+    
     // Lee las líneas del archivo de pseudocodigo 
     char* linea = NULL; //getline si recibe el primer parametro como null, asigna memoria dinamicamente con malloc
     size_t len = 0; //si el segundo parametro es 0, getline asigna memoria y actualiza el valor con el tamaño asignado
@@ -60,7 +70,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     pthread_mutex_lock(&mutex_procesos);
     dictionary_put(procesos, key, proceso);
     pthread_mutex_unlock(&mutex_procesos);
-
+    free(key);
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
     log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
 
@@ -161,22 +171,20 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
 
     stick->socket = socket;
     stick->tamanio = tamanio;
-    stick->base_global = calcular_base_global(tamanio);
-    
-    
-
+   
     
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
 
-    hueco->base = stick->base_global;
     hueco->tamanio = tamanio;
     
-    
+
     pthread_mutex_lock(&mutex_memoria);
+    stick->base_global = calcular_base_global(tamanio);
+    hueco->base = stick->base_global;
     //añado el hueco a la lista de huecos de memoria disponibles y la lista de Memory Sticks registrados en el Kernel Memory
     list_add(memory_sticks, stick);
     list_add(t_hueco_de_memorias, hueco);
-    
+    memoria_total += tamanio;
     //verifico si hay huecos contiguos 
     consolidar_huecos();
     pthread_mutex_unlock(&mutex_memoria);
@@ -364,14 +372,16 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     pthread_mutex_lock(&mutex_procesos);
 
     t_proceso* proceso = dictionary_get(procesos, key);
+    
+   
+
     free(key);
 
     if (proceso == NULL) {
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
         // Libero el mutex ante un error
         pthread_mutex_unlock(&mutex_procesos);
-        // Libero el mutex ante un error
-        pthread_mutex_unlock(&mutex_procesos);
+        
         return ALLOC_ERROR_PID_NOT_FOUND;
     }
 
@@ -382,8 +392,7 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     // Mutex para modificar huecos y sticks
     pthread_mutex_lock(&mutex_memoria);
 
-    // Mutex para modificar huecos y sticks
-    pthread_mutex_lock(&mutex_memoria);
+   
 
     if (strcmp(estrategia, "BEST") == 0) {
         hueco_elegido = buscar_best_fit(tamanio);
@@ -518,7 +527,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
     consolidar_huecos();
 
     // Liberamos el mutex de memoria
-    pthread_mutex_unlock(&mutex_procesos);
+    pthread_mutex_unlock(&mutex_memoria);
 
     log_info(logger, "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
     
@@ -533,15 +542,15 @@ void actualizar_contexto(Paquete* paquete){
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
     char* key = string_itoa(pid);
     //busco el proceso en el diccionario de procesos con el PID recibido
+   
     pthread_mutex_lock(&mutex_procesos);
     t_proceso* proceso = dictionary_get(procesos, key);
-    
+    pthread_mutex_unlock(&mutex_procesos);
     if (proceso == NULL) {
         log_error(logger, "PID %u no encontrado", pid);
         free(key);
         return;
     }
-    pthread_mutex_unlock(&mutex_procesos);
     //leo y actualizo los registros del contexto del proceso con los registros recibidos en el buffer
     buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
     free(key);
@@ -568,7 +577,9 @@ uint32_t memoria_total_libre() {
 void suspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
+    pthread_mutex_lock(&mutex_procesos);  
     t_proceso* proceso =dictionary_get(procesos, key);
+    pthread_mutex_unlock(&mutex_procesos);  
 
     free(key);
 
@@ -668,11 +679,12 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uin
 }
 
 
-void desuspender_proceso(uint32_t pid)
-{
+void desuspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
+    pthread_mutex_lock(&mutex_procesos); 
     t_proceso* proceso = dictionary_get(procesos,key);
+    pthread_mutex_unlock(&mutex_procesos); 
 
     free(key);
 
@@ -728,7 +740,7 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     crear_buffer(&paquete.payload);
 
     buffer_agregar_uint32(&paquete.payload, numero_bloque);
-
+    buffer_agregar_uint32(&paquete.payload, cantidad_bytes); 
     enviar_paquete(socket_swap,&paquete);
 
     destruir_buffer(&paquete.payload);
@@ -807,9 +819,11 @@ void liberar_segmento_fisico(t_segmento* segmento)
     hueco->base = segmento->base;
     hueco->tamanio = segmento->limite;
 
+    pthread_mutex_lock(&mutex_memoria); 
     list_add(t_hueco_de_memorias, hueco);
 
     consolidar_huecos();
+    pthread_mutex_unlock(&mutex_memoria); 
 }
 
 void recibir_ok_swap(void)
@@ -1038,9 +1052,25 @@ void destruir_proceso(void* p) {
     free(proceso->path_instrucciones);
 
     list_destroy_and_destroy_elements(proceso->instrucciones, liberar_instruccion);
+    
+    // Liberar segmentos, incluyendo bloques_swap si están en swap
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+    for (int i = 0; i < list_size(tabla); i++) {
+        t_segmento* seg = list_get(tabla, i);
+        if (seg->en_swap && seg->bloques_swap != NULL) {
+            // Liberar los bits del bitmap también
+            for (int j = 0; j < list_size(seg->bloques_swap); j++) {
+                t_bloque_swap* bloque = list_get(seg->bloques_swap, j);
+                liberar_bloque_swap(bloque->numero_bloque);
+            }
+            list_destroy_and_destroy_elements(seg->bloques_swap, free);
+        }
+        free(seg);
+    }
+    list_destroy(tabla);
 
     // liberar tabla de segmentos (si está vacía igual ok)
-    list_destroy(proceso->contexto_de_ejecucion->tabla_segmentos);
+    //list_destroy(proceso->contexto_de_ejecucion->tabla_segmentos);
 
     free(proceso->contexto_de_ejecucion);
     free(proceso);
@@ -1217,3 +1247,23 @@ void realizar_compactacion(void) {
 
     log_info(logger, "## Compactacion de memoria finalizada");
 }
+
+
+
+
+
+// Manejador de SIGINT (Ctrl+C).
+// Cuando se recibe la señal, interrumpe lo que sea que este haciendo el proceso
+// y ejecuta esta funcion. Por eso debe ser minima: solo poner la flag a 0.
+// No se puede llamar malloc, printf, ni casi nada dentro de un signal handler.
+static void manejador_sigint(int sig) {
+    km_ejecutando = 0;
+}
+
+// Registra el manejador de señales y retorna un puntero a la flag de ejecucion.
+// Se llama una sola vez al inicio del main, antes del loop.
+volatile sig_atomic_t* inicializar_señales(void) {
+    signal(SIGINT, manejador_sigint);
+    return &km_ejecutando;
+}
+

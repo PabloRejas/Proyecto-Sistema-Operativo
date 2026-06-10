@@ -16,8 +16,8 @@ int main(int argc, char* argv[]) {
     config = iniciar_config(argv[1]);
     iniciar_logger("Swap.log", "Swap", config);
 
-    uint32_t tamanio_bloque = config_get_int_value(config, "BLOCK_SIZE");
-    uint32_t tamanio_total_swap= config_get_int_value(config, "SWAP_FILE_SIZE");
+    tamanio_bloque = config_get_int_value(config, "BLOCK_SIZE");
+    tamanio_total = config_get_int_value(config, "SWAP_FILE_SIZE");
     char* path_archivo_swap = config_get_string_value(config, "SWAP_FILE_PATH");
 
     archivo_swap =fopen(path_archivo_swap, "w+b");
@@ -27,7 +27,7 @@ int main(int argc, char* argv[]) {
     }
     
     // Preparo el archivo de swap con el tamaño total, escribiendo un byte al final del archivo para reservar el espacio necesario
-    fseek(archivo_swap,tamanio_total - 1, SEEK_SET);
+    fseek(archivo_swap, tamanio_total - 1, SEEK_SET);
 
     fputc('\0', archivo_swap);
 
@@ -36,7 +36,7 @@ int main(int argc, char* argv[]) {
     Paquete paquete;
     crear_paquete(&paquete,HANDSHAKE_SWAP);
     buffer_agregar_uint32(&paquete.payload,tamanio_bloque);
-    buffer_agregar_uint32(&paquete.payload,tamanio_total_swap);
+    buffer_agregar_uint32(&paquete.payload,tamanio_total);
     socket_kernel_memory = conectar_modulo_con_paquete(&paquete, config, "KERNEL_MEMORY");
 
     log_info(logger, "## Conectado a Kernel Memory");

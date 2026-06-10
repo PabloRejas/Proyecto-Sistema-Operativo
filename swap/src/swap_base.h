@@ -9,7 +9,7 @@ extern uint32_t tamanio_total;
 extern uint32_t tamanio_bloque;
 extern t_config *config;
 extern FILE* archivo_swap;
-
+extern pthread_mutex_t mutex_archivo_swap;
 
 //Dada la info, escribe en un bloque completo del archivo
 void escribir_bloque(FILE* archivo, uint32_t bloque, void* info); 
