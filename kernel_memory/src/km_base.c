@@ -370,6 +370,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
         // Libero el mutex ante un error
         pthread_mutex_unlock(&mutex_procesos)
+        // Libero el mutex ante un error
+        pthread_mutex_unlock(&mutex_procesos)
         return ALLOC_ERROR_PID_NOT_FOUND;
     }
 
@@ -380,12 +382,17 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     // Mutex para modificar huecos y sticks
     phtread_mutex_lock(&mutex_memoria);
 
+    // Mutex para modificar huecos y sticks
+    phtread_mutex_lock(&mutex_memoria);
+
     if (strcmp(estrategia, "BEST") == 0) {
         hueco_elegido = buscar_best_fit(tamanio);
     } else if (strcmp(estrategia, "WORST") == 0) {
         hueco_elegido = buscar_worst_fit(tamanio);
     } else {
         log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
+        phtread_mutex_unlock(&mutex_memoria);
+        phtread_mutex_unlock(&mutex_procesos);
         phtread_mutex_unlock(&mutex_memoria);
         phtread_mutex_unlock(&mutex_procesos);
         return ALLOC_STRATEGY_NOT_FOUND;
@@ -414,6 +421,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         log_info(logger, "## PID: %u - Segmento Creado %u - Tamaño: %u", pid, id_segmento, tamanio);
         phtread_mutex_unlock(&mutex_memoria);
         phtread_mutex_unlock(&mutex_procesos);
+        phtread_mutex_unlock(&mutex_memoria);
+        phtread_mutex_unlock(&mutex_procesos);
         return ALLOC_OK;
     }
 
@@ -439,9 +448,13 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
             log_info(logger, "## PID %u - MEM_ALLOC ID: %u requiere compactacion. (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
             phtread_mutex_unlock(&mutex_memoria);
             phtread_mutex_unlock(&mutex_procesos);
+            phtread_mutex_unlock(&mutex_memoria);
+            phtread_mutex_unlock(&mutex_procesos);
             return ALLOC_NEED_COMPACTION;
         } else {
             log_error(logger, "## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+            phtread_mutex_unlock(&mutex_memoria);
+            phtread_mutex_unlock(&mutex_procesos);
             phtread_mutex_unlock(&mutex_memoria);
             phtread_mutex_unlock(&mutex_procesos);
             return ALLOC_OUT_OF_MEMORY;
