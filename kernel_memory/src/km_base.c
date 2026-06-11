@@ -857,52 +857,51 @@ void eliminar_hueco(t_hueco_de_memoria* hueco)
 }
 // ESCRITURA DE DATOS EN MEMORIA
 
-bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_escribir, uint32_t tamanio) {
+bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_escribir, uint32_t tamanio) {
     /**
-     * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
      * TODO: Conectar con Memory Stick para hacerle el pedido de la escritura
      */
-
-
-    // Buscar el proceso
-    char* key = string_itoa(pid);
-    pthread_mutex_lock(&mutex_procesos);
-    t_proceso* proceso = dictionary_get(procesos, key);
-    free(key);
-
-    if (proceso == NULL){
-        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-        pthread_mutex_unlock(&mutex_procesos);
-        return false;
-    }
-
-    // Traduccion de la MMU
-    uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
-    uint32_t num_segmento = direccion_logica / max_seg_size;
-    uint32_t desplazamiento = direccion_logica % max_seg_size;
-
-    t_segmento* segmento = buscar_segmento(proceso, num_segmento);
-
-    // Validacion SEG_FAULT
-    if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
-        log_error(logger, "Error: SEGFAULT en escritura de proceso %u. Dir Lógica: %u, Tamaño: %u", pid, direccion_logica, tamanio);
-        pthread_mutex_unlock(&mutex_procesos);
-        return false;
-    }
-
-    // Mutex a la memoria - Hago antes para asegurar que entre que desbloqueo un mutex y bloqueo el otro no hay condicion de carrera
     pthread_mutex_lock(&mutex_memoria);
 
-    uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    // Buscar el proceso
+    //char* key = string_itoa(pid);
+    //pthread_mutex_lock(&mutex_procesos);
+    //t_proceso* proceso = dictionary_get(procesos, key);
+    //free(key);
+
+    // if (proceso == NULL){
+    //     log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+    //     pthread_mutex_unlock(&mutex_procesos);
+    //     return false;
+    // }
+
+    // Traduccion de la MMU
+    //uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    //uint32_t num_segmento = direccion_logica / max_seg_size;
+    //uint32_t desplazamiento = direccion_logica % max_seg_size;
+
+    //t_segmento* segmento = buscar_segmento(proceso, num_segmento);
+
+    // Validacion SEG_FAULT
+    //if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
+    //    log_error(logger, "Error: SEGFAULT en escritura de proceso %u. Dir Lógica: %u, Tamaño: %u", pid, direccion_logica, tamanio);
+    //    pthread_mutex_unlock(&mutex_procesos);
+    //    return false;
+    //}
+
+    // Mutex a la memoria - Hago antes para asegurar que entre que desbloqueo un mutex y bloqueo el otro no hay condicion de carrera
+    //pthread_mutex_lock(&mutex_memoria);
+
+    //uint32_t dir_fisica_global = segmento->base + desplazamiento;
     // Se libera el mutex una vez se traduce la direccion
 
-    pthread_mutex_unlock(&mutex_procesos);
+    //pthread_mutex_unlock(&mutex_procesos);
     uint32_t bytes_escritos = 0;
 
-    log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
+    log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, direccion_fisica, tamanio);
 
     // Algoritmo de fragmentacion y acceso a memory sticks
-    uint32_t dir_actual = dir_fisica_global;
+    uint32_t dir_actual = direccion_fisica;
     uint32_t restante = tamanio;
 
     while(restante > 0) {
@@ -916,7 +915,10 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_logica, void* bytes_a_esc
         uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
         uint32_t a_escribir = (restante < disponibles) ? restante : disponibles;
         uint32_t dir_local = dir_actual - stick->base_global;
-
+        
+        /**
+         * TODO: Reemplazar el codigo comentado por el envio por socket real
+         */
         // Enviar solicitud de escritura al memory stick
         // Mock de escritura
         // enviar_escritura_ms(stick->socket, dir_local, a_escribir, (uint8_t*)bytes_a_escribir + bytes_escritos);
