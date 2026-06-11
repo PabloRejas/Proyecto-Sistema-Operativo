@@ -954,55 +954,55 @@ static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento){
 }
 
 //LECTURA DE DATOS EN MEMORIA
-void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bool* seg_fault) {
+void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bool* error_acceso) {
     /**
-     * TODO: Revisar si la traduccion realmente corresponde a esta funcion o si es algo que deberia hacer la CPU
      * TODO: Conectar con Memory Stick para hacerle el pedido de la lectura
      */
-    *seg_fault = false;
 
+    *error_acceso = false;
+    
     // Buscar el proceso
-    char* key = string_itoa(pid);
-    pthread_mutex_lock(&mutex_procesos);
-    t_proceso* proceso = dictionary_get(procesos, key);
-    free(key);
+    //char* key = string_itoa(pid);
+    //pthread_mutex_lock(&mutex_procesos);
+    //t_proceso* proceso = dictionary_get(procesos, key);
+    //free(key);
 
-    if (proceso == NULL){
-        log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-        pthread_mutex_unlock(&mutex_procesos);
-        return NULL;
-    }
+    // if (proceso == NULL){
+    //     log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
+    //     pthread_mutex_unlock(&mutex_procesos);
+    //     return NULL;
+    // }
 
     // Traduccion de la MMU y validacion SEG_FAULT
-    uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
-    uint32_t num_segmento = direccion_logica / max_seg_size;
-    uint32_t desplazamiento = direccion_logica % max_seg_size;
+    // uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    // uint32_t num_segmento = direccion_fisica / max_seg_size;
+    // uint32_t desplazamiento = direccion_fisica % max_seg_size;
 
-    t_segmento* segmento = buscar_segmento(proceso, num_segmento);
+    //t_segmento* segmento = buscar_segmento(proceso, num_segmento);
 
-    if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
-        log_error(logger, "Error: SEGFAULT en lectura. Dir Lógica: %u, Tamaño: %u", direccion_logica, tamanio);
-        *seg_fault = true;
-        pthread_mutex_unlock(&mutex_procesos);
-        return NULL;
-    }
+    // if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
+    //     log_error(logger, "Error: SEGFAULT en lectura. Dir Lógica: %u, Tamaño: %u", direccion_logica, tamanio);
+    //     *error_acceso = true;
+    //     pthread_mutex_unlock(&mutex_procesos);
+    //     return NULL;
+    // }
     // Mutex para proteger la memoria global bloqueo antes de liberar para no causar deadlock
     pthread_mutex_lock(&mutex_memoria);
 
-    uint32_t dir_fisica_global = segmento->base + desplazamiento;
+    //uint32_t dir_fisica_global = segmento->base + desplazamiento;
     //Liberamos despues de traducir
-    pthread_mutex_unlock(&mutex_procesos);
+    //pthread_mutex_unlock(&mutex_procesos);
     
     void* buffer_resultado = malloc(tamanio);
     uint32_t bytes_leidos = 0;
 
-    log_info(logger, "## PID: %u - Lectura - Dir. Física Global: %u - Tamaño: %u", pid, dir_fisica_global, tamanio);
+    log_info(logger, "## PID: %u - Lectura - Dir. Física Global: %u - Tamaño: %u", pid, direccion_fisica, tamanio);
 
 
     // Algoritmo de fragmentacion y acceso a memory sticks
     // La fragmentacion es necesaria para identificar cuando una lectura o escritura
     // sobrepasa los limites fisicos del memory stick.
-    uint32_t dir_actual = dir_fisica_global;
+    uint32_t dir_actual = direccion_fisica;
     uint32_t restante = tamanio;
 
     while(restante > 0) {
@@ -1010,7 +1010,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
         if(stick == NULL){
             log_error(logger, "Error: Dirección física global %u no pertenece a ningun Memory Stick", dir_actual);
             free(buffer_resultado);
-            *seg_fault = true;
+            *error_acceso = true;
             pthread_mutex_unlock(&mutex_memoria);
             return NULL;
         }
@@ -1022,10 +1022,13 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
         // Aritmetica de punteros directamente sobre el buffer de la salida
         uint8_t* destino_actual = (uint8_t*)buffer_resultado + bytes_leidos;
 
+        /**
+         * TODO: Reemplazar con lectura socket real
+         */
         // Mock de lectura
         // recibir_lectura_ms(stick->socket, dir_actual, a_leer, fragmento_leido);
         // recv(stick->socket, (uint8_t*)buffer_resultado + bytes_leidos, a_leer, 0);
-        memset(destino_actual, 0, a_leer);
+        memset(destino_actual, 0, a_leer);// Es el mock actual
 
         bytes_leidos += a_leer;
         dir_actual += a_leer;
