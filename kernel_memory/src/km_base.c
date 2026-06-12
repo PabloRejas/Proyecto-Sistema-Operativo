@@ -9,6 +9,7 @@ uint32_t memoria_total;
 Paquete paquete;
 pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap_swap = PTHREAD_MUTEX_INITIALIZER;
 
 uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
@@ -72,7 +73,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     pthread_mutex_unlock(&mutex_procesos);
     free(key);
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
-    log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
+    log_info(logger, "## PID: %u - Proceso Creado", pid);
 
     return proceso;
 }
@@ -96,7 +97,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
         return NULL;
     }
     char* instruccion = list_get(proceso->instrucciones, pc);
-    log_info(logger, "PID %d - PC %d → %s", pid, pc, instruccion);
+    log_info(logger, "## PID: %u - Obtener instrucción: %u - Instrucción: %s", pid, pc, instruccion);
 
     return instruccion;
 }
@@ -189,7 +190,9 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     consolidar_huecos();
     pthread_mutex_unlock(&mutex_memoria);
    
-    log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
+    log_info(logger, "## Memory Stick de %u bytes Conectada", tamanio);
+    
+    log_debug(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
 
 
@@ -763,38 +766,47 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     free(datos);
 }
 
-bool obtener_bloque_swap_libre(uint32_t* numero_bloque)
-{
+
+bool obtener_bloque_swap_libre(uint32_t* numero_bloque) {
+
+    pthread_mutex_lock(&mutex_bitmap_swap);
+
     uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
 
-    for(uint32_t i = 0; i < cantidad_bloques; i++)
-    {
-        if(!bitarray_test_bit(bitmap_swap, i))
-        {
+    for (uint32_t i = 0; i < cantidad_bloques; i++) {
+        if (!bitarray_test_bit(bitmap_swap, i)) {
+
             bitarray_set_bit(bitmap_swap, i);
 
             *numero_bloque = i;
+
+            pthread_mutex_unlock(&mutex_bitmap_swap);
             return true;
         }
     }
-
+    pthread_mutex_unlock(&mutex_bitmap_swap);
     return false;
 }
 
-void liberar_bloque_swap(uint32_t numero_bloque){
 
-    bitarray_clean_bit(bitmap_swap,numero_bloque);
+void liberar_bloque_swap(uint32_t numero_bloque) {
+    pthread_mutex_lock(&mutex_bitmap_swap);
 
+    bitarray_clean_bit(bitmap_swap, numero_bloque);
+
+    pthread_mutex_unlock(&mutex_bitmap_swap);
 }
+
 
 bool asignar_segmento_fisico(t_segmento* segmento)
 {
+    pthread_mutex_lock(&mutex_memoria);
     t_hueco_de_memoria* hueco = buscar_hueco(segmento->limite);
 
     if(hueco == NULL)
     {
         log_error(logger,"No hay espacio para restaurar segmento %u",segmento->id_segmento);
-
+        pthread_mutex_unlock(&mutex_memoria);
         return false;
     }
 
@@ -808,6 +820,7 @@ bool asignar_segmento_fisico(t_segmento* segmento)
         hueco->tamanio -= segmento->limite;
     }
 
+    pthread_mutex_unlock(&mutex_memoria);
     return true;
 }
 
@@ -1037,12 +1050,57 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
     return buffer_resultado;
 }
 
-
 ///////////////////////LIBERACION DE MEMORIA/////////////////////
 
 //libera la memoria de una instruccion pasada por parametro
 void liberar_instruccion(void* instruccion){
     free(instruccion);
+}
+
+void finalizar_proceso(uint32_t pid) {
+    char* key = string_itoa(pid);
+
+    pthread_mutex_lock(&mutex_procesos);
+    t_proceso* proceso = dictionary_remove(procesos, key); // remove saca del diccionario y retorna el valor
+    pthread_mutex_unlock(&mutex_procesos);
+    free(key);
+
+    if (proceso == NULL) {
+        log_error(logger, "PID %u no encontrado para finalizar", pid);
+        return;
+    }
+
+    // Liberar huecos de segmentos que esten en memoria fisica
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+    for (int i = 0; i < list_size(tabla); i++) {
+        t_segmento* seg = list_get(tabla, i);
+        if (!seg->en_swap) {
+            t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+            hueco->base    = seg->base;
+            hueco->tamanio = seg->limite;
+            pthread_mutex_lock(&mutex_memoria);
+            list_add(t_hueco_de_memorias, hueco);
+            consolidar_huecos();
+            pthread_mutex_unlock(&mutex_memoria);
+        }
+        // Si esta en swap, liberar los bloques del bitmap
+        if (seg->en_swap && seg->bloques_swap != NULL) {
+            for (int j = 0; j < list_size(seg->bloques_swap); j++) {
+                t_bloque_swap* bloque = list_get(seg->bloques_swap, j);
+                liberar_bloque_swap(bloque->numero_bloque);
+            }
+            list_destroy_and_destroy_elements(seg->bloques_swap, free);
+        }
+        free(seg);
+    }
+    list_destroy(tabla);
+
+    free(proceso->path_instrucciones);
+    list_destroy_and_destroy_elements(proceso->instrucciones, liberar_instruccion);
+    free(proceso->contexto_de_ejecucion);
+    free(proceso);
+
+    log_info(logger, "## PID: %u - Proceso Finalizado", pid);
 }
 
 //libera toda la memoria ocupada por un proceso

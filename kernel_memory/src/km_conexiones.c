@@ -9,6 +9,8 @@ int socket_kernel_scheduler = -1;
 int socket_swap;
 
 void atender_cliente(int socket_descriptor) {
+
+    bool es_memory_stick = false; //es una variable q indica si el cliente que se conectó es un Memory Stick, para saber si tengo que avisar al KS en caso de desconexión
     Paquete handshake;
     recibir_paquete(socket_descriptor, &handshake);
     switch (handshake.operacion) {
@@ -19,9 +21,10 @@ void atender_cliente(int socket_descriptor) {
                             }
         case HANDSHAKE_KS:
             socket_kernel_scheduler = socket_descriptor;
-            log_info(logger, "Kernel Scheduler Conectado -- FD: %d", socket_kernel_scheduler);
+           log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_kernel_scheduler);
             break;
         case HANDSHAKE_MS:
+            es_memory_stick = true; 
             //recibo la memoria del Memory Stick que se conectò
             uint32_t tamanio = buffer_leer_uint32(&handshake.payload);
 
@@ -29,7 +32,7 @@ void atender_cliente(int socket_descriptor) {
             registrar_memory_stick(socket_descriptor, tamanio);
             
             if (socket_kernel_scheduler == -1) {
-             log_error(logger, "Scheduler no conectado");
+             log_error(logger, "## Scheduler no conectado");
             return;
             }
             //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
@@ -60,20 +63,36 @@ void atender_cliente(int socket_descriptor) {
     while (1) {
         Paquete recibido;
         bool ok = recibir_paquete(socket_descriptor, &recibido);
-        if (!ok)
-            break;
+        if (!ok) {
+            //se da cuando se desconecta un memory stick
+        if (es_memory_stick) {
 
+            log_error(logger, "## Desconexión del Memory Stick - Socket: %d", socket_descriptor);
+            // Avisar al KS que la memoria está corrupta
+            if (socket_kernel_scheduler != -1) {
+                log_error(logger, "## Memoria corrupta — avisando al Kernel Scheduler");
+                Paquete aviso;
+                aviso.operacion = MEMORIA_CORRUPTA;
+                crear_buffer(&aviso.payload);
+                enviar_paquete(socket_kernel_scheduler, &aviso);
+                destruir_buffer(&aviso.payload);
+            } else {
+                log_error(logger, "## Memoria corrupta pero KS no está conectado");
+            }
+        }
+        break;
+    }
         if (recibido.operacion == CLIENTE_DESCONECTADO) break;
         log_info(logger, "Operación recibida: %d", recibido.operacion);
 
     //Segun la operacion recibida, se llama a la funcion correspondiente
         switch (recibido.operacion) {
                 
-                case SOLICITAR_CONTEXTO:
+            case SOLICITAR_CONTEXTO:
                 //Envio el contexto de ejecucion del proceso solicitado por la CPU
                 enviar_contexto(socket_descriptor, &recibido);
                 break;
-                case SOLICITAR_INSTRUCCION:
+             case SOLICITAR_INSTRUCCION:
                
                 //recibo el pid y el pc de la instruccion solicitada
                 enviar_instruccion(socket_descriptor, &recibido);
@@ -81,22 +100,59 @@ void atender_cliente(int socket_descriptor) {
                 //uint32_t pid, pc;
                //char* instruccion_Solicitada = obtener_instruccion(uint32_t pid, pc);
                 break;
-                case ENVIAR_CONTEXTO:
+            case ENVIAR_CONTEXTO:
                 //recibo el contexto de ejecucion actualizado del proceso enviado por la CPU y actualizo el contexto del proceso en el diccionario de procesos del Kernel Memory
                 actualizar_contexto(&recibido);
                 break;
             
             //esto bueno, sera algo asi KS-MS-IO
-                case OP_ESCRIBIR_MEMORY_STICK:
+            case OP_ESCRIBIR_MEMORY_STICK:
+
                 manejar_escritura(socket_descriptor, &recibido);
                 break;
-                case OP_LEER_MEMORY_STICK:
+
+            case OP_LEER_MEMORY_STICK:
+
                 manejar_lectura(socket_descriptor, &recibido);
                 break;
-                case OP_MEM_ALLOC:
+                
+            case CREAR_PROCESO: {
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                char* path = buffer_leer_string(&recibido.payload);
+                crear_proceso(pid, path);
+                free(path); // ← obligatorio, buffer_leer_string hace malloc
+                Paquete respuesta;
+                respuesta.operacion = HANDSHAKE_OK;
+                crear_buffer(&respuesta.payload);
+                enviar_paquete(socket_descriptor, &respuesta);
+                destruir_buffer(&respuesta.payload);
+                break;
+            }
+
+            case SUSPENDER_PROCESO: {
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                suspender_proceso(pid);
+                break;
+            }
+
+            case DESUSPENDER_PROCESO: {
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                desuspender_proceso(pid);
+                break;
+            }
+            
+            case FINALIZAR_PROCESO: {
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                // elimina del diccionario y libera huecos de todos sus segmentos
+                finalizar_proceso(pid);
+                break;
+            }
+                case OP_MEM_ALLOC: {
+
                 manejar_solicitud_alloc(socket_descriptor, &recibido);
                 break;
-                case OP_MEM_FREE:{
+            } 
+                case OP_MEM_FREE: {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
                 bool ok = eliminar_segmento(pid, id_segmento);
@@ -106,21 +162,22 @@ void atender_cliente(int socket_descriptor) {
                 enviar_paquete(socket_descriptor, &respuesta);
                 destruir_buffer(&respuesta.payload);
                 break;
-                                 }
+            }                       
+                                        
 
                 // TODO (Recibir un proceso creado por el Kernel Scheduler. Ej:
                 // el proceso inicial que se le pasa como parámetro de consola a KS)
-                case CREAR_PROCESO:{
+            /*case CREAR_PROCESO: {
                     uint32_t pid = buffer_leer_uint32(&recibido.payload);
                     char *path = buffer_leer_string(&recibido.payload); // con el cwd del kernel scheduler
                     log_warning(logger, "CREAR_PROCESO sin implementar (pid=%u path=%s)", pid, path);
                     break;
-                                   }
+            */                    
 
                 default:
                     log_warning(logger, "Operación desconocida: %d", recibido.operacion);
                     break;
-                }
+            }
                 
     }
 }

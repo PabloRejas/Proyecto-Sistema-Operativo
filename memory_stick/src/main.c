@@ -1,60 +1,68 @@
 #include <utils/conexion.h>
+#include <signal.h>
+#include <errno.h>
 #include "ms_base.h"
 #include "ms_inicializar.h"
-#include "ms_conexiones.h"
+
+static volatile sig_atomic_t ms_ejecutando = 1;
+
+static void manejador_sigint(int sig) {
+    ms_ejecutando = 0;
+    // Cierra el socket servidor para desbloquear el accept()
+    if (ms_config != NULL && ms_config->socket_servidor != -1)
+        close(ms_config->socket_servidor);
+}
 
 int main(int argc, char* argv[]) {
-
-
     if (argc != 3) {
-        fprintf(stderr, "Uso: %s [Archivo Config] [Tamaño]\n", *argv);
+        fprintf(stderr, "Uso: %s [Archivo Config] [Tamaño]\n", argv[0]);
         exit(EXIT_FAILURE);
     }
-    char *const config_path = argv[1];
-    
 
+    signal(SIGINT, manejador_sigint);
 
-    
-    // Llamadas al código de Coni
+    t_memory_stick_config* memory_stick = inicializar_memory_stick(argv[1], argv[2]);
 
-     //Pablo: dejo comentarios explicando asi recuerdo bien que hace cada una 
-
-   // Inicializo el Memory Stick, cargo la config y creo la estructura de configuracion del Memory Stick
-    t_memory_stick_config *memory_stick = inicializar_memory_stick(config_path, argv[2]);
-
-    //se inicia el servidor Memory Stick para atender a las CPUs que se conecten
     ms_iniciar_servidor(memory_stick);
-    
-    // Implemento la conexion contra el servidor Kernel Memory
+
+    // Conectar al Kernel Memory enviando el tamaño del stick
     Paquete paquete;
-    crear_paquete(&paquete,HANDSHAKE_MS);
+    crear_paquete(&paquete, HANDSHAKE_MS);
     buffer_agregar_uint32(&paquete.payload, memory_stick->tamanio_stick);
-    memory_stick->socket_cliente = conectar_modulo_con_paquete(&paquete,config,"KERNEL_MEMORY");
     
-    log_info(logger, "## Conectado a Kernel Memory");
+    memory_stick->socket_cliente = conectar_modulo_con_paquete(&paquete, config, "KERNEL_MEMORY");
 
-    
-    
+    log_info(logger, "## Conectado a Kernel Memory"); // log obligatorio
 
-    //     | | no entiendo bien porque usar esta funcion en contra de la de conectar modulo ya que la veo repetitiva y mas fragmentada, solo es cliente de KM
-    //     v v
-    //ms_conectar_kernel_memory(memory_stick);
-
-
-   
-
-    while (1) {
+    // Loop principal: atender CPUs (y KM si se conecta directamente)
+    while (ms_ejecutando) {
         int socket_cliente = esperar_cliente(memory_stick->socket_servidor);
-        if (socket_cliente == -1)
-            continue;
 
-        int *copia_socket_cliente = malloc(sizeof(int));
-        *copia_socket_cliente = socket_cliente;
+        if (socket_cliente == -1) {
+            if (!ms_ejecutando) break;
+            continue;
+        }
+
+        int* copia = malloc(sizeof(int));
+        *copia = socket_cliente;
 
         pthread_t thread;
-        pthread_create(&thread, NULL, atender_cliente, copia_socket_cliente);
+        if (pthread_create(&thread, NULL, thread_atender_cliente_ms, copia) != 0) {
+            log_error(logger, "Error al crear thread para cliente");
+            close(socket_cliente);
+            free(copia);
+            continue;
+        }
         pthread_detach(thread);
     }
-   
-    config_destroy(config); // libera la memoria del config pq ya no se necesita
+
+    // Limpieza
+    log_info(logger, "Cerrando Memory Stick...");
+    free(memory_stick->memoria);
+    free(memory_stick->puerto_escucha);
+    free(memory_stick);
+    log_destroy(logger);
+    config_destroy(config);
+
+    return 0;
 }

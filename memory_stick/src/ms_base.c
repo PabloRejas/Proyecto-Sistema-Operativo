@@ -1,48 +1,83 @@
 #include "ms_base.h"
+#include "ms_inicializar.h"
+#include <unistd.h>
 
+// mutex para proteger accesos concurrentes a la memoria del stick
+static pthread_mutex_t mutex_ms = PTHREAD_MUTEX_INITIALIZER;
 
-void enviar_tamanio_memory_stick(int socket, uint32_t tamanio) {
-
-    Paquete paquete;
-    // envio el op code de que quiero enviar el tamaño del Memory Stick
-    crear_paquete(&paquete, OP_RECIBIR_MEMORIA_MEMORY_STICK);
-
-    // serializa solo el tamaño
-    buffer_agregar_uint32(&paquete.payload, tamanio);
-
-    // luego el buffer (ya incluye el tamaño internamente)
-    enviar_paquete(socket, &paquete);
-
-    liberar_paquete(&paquete);
-}
-
-
-void operacion_escribir(int socket, Paquete *paquete) {
-    log_warning(logger, "operacion_escribir en memory_stick no está implementado");
-    return;
-    //va tirar Wunused ya que aun no esta implementado
-    uint32_t direccion = buffer_leer_uint32(&paquete->payload);
-    uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
-
-    //if (direccion+tamanio >= memory_stick->tamanio)
-    // fuera de rango
-
-}
-void operacion_leer(int socket, Paquete *paquete) {
-    log_warning(logger, "operacion_leer en memory_stick no está implementado");
-    return;
+void operacion_escribir(int socket, Paquete* paquete) {
 
     uint32_t direccion = buffer_leer_uint32(&paquete->payload);
+
     uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
 
-    //if (direccion+tamanio >= memory_stick->tamanio)
-    // fuera de rango
+    void* datos        = malloc(tamanio);
 
-    uint8_t *memoria_de_malloc = NULL;
+    buffer_leer(&paquete->payload, datos, tamanio);
 
-    // Marcos: PAQUETE o algún opcode nuevo? (creo que no importa el opcode, es una respuesta)
-    Paquete respuesta = { .operacion = PAQUETE };
-    buffer_agregar(&respuesta.payload, memoria_de_malloc+direccion, tamanio);
+    // Validar rango
+    if (direccion + tamanio > ms_config->tamanio_stick) {
+        log_error(logger, "Escritura fuera de rango: dir=%u tam=%u limite=%u",
+                  direccion, tamanio, ms_config->tamanio_stick);
+        free(datos);
+
+        Paquete respuesta;
+
+        respuesta.operacion = ERR_SEG_FAULT;
+        
+        crear_buffer(&respuesta.payload);
+        enviar_paquete(socket, &respuesta);
+        destruir_buffer(&respuesta.payload);
+        return;
+    }
+
+    // Simular delay de memoria si está configurado
+    if (memory_delay > 0) usleep(memory_delay * 1000);
+
+    pthread_mutex_lock(&mutex_ms);
+    memcpy((uint8_t*)ms_config->memoria + direccion, datos, tamanio);
+    pthread_mutex_unlock(&mutex_ms);
+
+    free(datos);
+
+    log_info(logger, "## Escritura de %u bytes", tamanio);
+
+    Paquete respuesta;
+    respuesta.operacion = EXITO_ESCRITURA;
+    crear_buffer(&respuesta.payload);
     enviar_paquete(socket, &respuesta);
-    liberar_paquete(&respuesta);
+    destruir_buffer(&respuesta.payload);
+}
+
+void operacion_leer(int socket, Paquete* paquete) {
+    uint32_t direccion = buffer_leer_uint32(&paquete->payload);
+    uint32_t tamanio   = buffer_leer_uint32(&paquete->payload);
+
+    // Validar rango
+    if (direccion + tamanio > ms_config->tamanio_stick) {
+        log_error(logger, "Lectura fuera de rango: dir=%u tam=%u limite=%u",
+                  direccion, tamanio, ms_config->tamanio_stick);
+        Paquete respuesta;
+        respuesta.operacion = ERR_SEG_FAULT;
+        crear_buffer(&respuesta.payload);
+        enviar_paquete(socket, &respuesta);
+        destruir_buffer(&respuesta.payload);
+        return;
+    }
+
+    // Simular delay de memoria
+    if (memory_delay > 0) usleep(memory_delay * 1000);
+
+    log_info(logger, "## Lectura de %u bytes", tamanio);
+
+    pthread_mutex_lock(&mutex_ms);
+    Paquete respuesta;
+    respuesta.operacion = EXITO_LECTURA;
+    crear_buffer(&respuesta.payload);
+    // Copia directamente del malloc del stick al buffer de respuesta
+    buffer_agregar(&respuesta.payload, (uint8_t*)ms_config->memoria + direccion, tamanio);
+    pthread_mutex_unlock(&mutex_ms);
+
+    enviar_paquete(socket, &respuesta);
+    destruir_buffer(&respuesta.payload);
 }
