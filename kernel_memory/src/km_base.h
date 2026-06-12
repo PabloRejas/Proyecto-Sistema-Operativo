@@ -26,6 +26,8 @@ extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
 extern t_bitarray* bitmap_swap;
 extern char* algoritmo_asignacion; //BEST FIT o WORST FIT, del config: ALLOCATION_STRATEGY
 volatile sig_atomic_t* inicializar_señales(void); 
+extern int retardo_instruccion; // INSTRUCTION_DELAY
+extern int retardo_compactacion // COMPACTION_DELAY
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 

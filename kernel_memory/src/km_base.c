@@ -386,7 +386,6 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
     }
 
     // Buscamos el hueco libre (BEST/WORST FIT).
-    char* estrategia = config_get_string_value(config, "ALLOCATION_STRATEGY");
     t_hueco_de_memoria* hueco_elegido = NULL;
 
     // Mutex para modificar huecos y sticks
@@ -394,12 +393,12 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
 
    
 
-    if (strcmp(estrategia, "BEST") == 0) {
+    if (strcmp(algoritmo_asignacion, "BEST") == 0) {
         hueco_elegido = buscar_best_fit(tamanio);
-    } else if (strcmp(estrategia, "WORST") == 0) {
+    } else if (strcmp(algoritmo_asignacion, "WORST") == 0) {
         hueco_elegido = buscar_worst_fit(tamanio);
     } else {
-        log_error(logger, "Error: Estrategia de asignacion desconocida: %s", estrategia);
+        log_error(logger, "Error: Estrategia de asignacion desconocida: %s", algoritmo_asignacion);
         pthread_mutex_unlock(&mutex_memoria);
         pthread_mutex_unlock(&mutex_procesos);
         return ALLOC_STRATEGY_NOT_FOUND;
@@ -1242,9 +1241,8 @@ void realizar_compactacion(void) {
     }
 
     // Aplicar el retardo delay de la configuracion
-    int delay = config_get_int_value(config, "COMPACTION_DELAY");
-    if(delay > 0){
-        usleep(delay * 1000);
+    if(retardo_compactacion > 0){
+        usleep(retardo_compactacion * 1000);
     }
 
     pthread_mutex_unlock(&mutex_memoria);

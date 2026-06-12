@@ -27,10 +27,10 @@ void inicializar_kernel_memory(void) {
     char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
 
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
-    uint32_t segment_max = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    int seg_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
     algoritmo_asignacion = config_get_string_value(config, "ALLOCATION_STRATEGY");
-    int instr_delay = config_get_int_value(config, "INSTRUCTION_DELAY");
-    int compact_delay = config_get_int_value(config, "COMPACTION_DELAY");
+    retardo_instruccion = config_get_int_value(config, "INSTRUCTION_DELAY");
+    retardo_compactacion = config_get_int_value(config, "COMPACTION_DELAY");
     
     if(strcmp(enviroment_config, "TEST") == 0) {
         path_base_scripts = strdup(".");
@@ -38,8 +38,8 @@ void inicializar_kernel_memory(void) {
         path_base_scripts = strdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
     }
 
-    log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", segment_max, algoritmo_asignacion);
-    log_info(logger, "Delays: INSTRUCTION=%d, COMPACTION=%d", instr_delay, compact_delay);
+    log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", seg_max_size, algoritmo_asignacion);
+    log_info(logger, "Delays: INSTRUCTION=%d, COMPACTION=%d", retardo_instruccion, retardo_compactacion);
 
     socket_servidor = iniciar_servidor(puerto);
     log_info(logger, "Escuchando en puerto %s...", puerto);
