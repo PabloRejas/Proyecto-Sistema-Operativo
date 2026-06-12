@@ -20,7 +20,7 @@ t_bitarray* bitmap_swap = NULL;
 static volatile sig_atomic_t km_ejecutando = 1;
 
 // Prototipos
-static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento);
+//static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento);
 
 //   CREA UN PROCESO 
 // dado un PID y un path, crea un proceso, lee las instrucciones del archivo y guarda el proceso en el diccionario de procesos
@@ -913,7 +913,7 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
 
         uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
         uint32_t a_escribir = (restante < disponibles) ? restante : disponibles;
-        uint32_t dir_local = dir_actual - stick->base_global;
+        //uint32_t dir_local = dir_actual - stick->base_global;
         
         /**
          * TODO: Reemplazar el codigo comentado por el envio por socket real
@@ -941,16 +941,16 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
     * @param id_segmento ID del segmento que estamos buscando
     * @return El segmento encontrado o NULL si no lo encuentra
 */
-static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento){
-    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
-    for (int i = 0; i < list_size(tabla); i++){
-        t_segmento* segmento_buscado = list_get(tabla, i);
-        if(segmento_buscado->id_segmento == id_segmento){
-            return segmento_buscado;
-        }
-    }
-    return NULL;
-}
+// static t_segmento* buscar_segmento(t_proceso* proceso, uint32_t id_segmento){
+//     t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+//     for (int i = 0; i < list_size(tabla); i++){
+//         t_segmento* segmento_buscado = list_get(tabla, i);
+//         if(segmento_buscado->id_segmento == id_segmento){
+//             return segmento_buscado;
+//         }
+//     }
+//     return NULL;
+// }
 
 //LECTURA DE DATOS EN MEMORIA
 void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bool* error_acceso) {
@@ -1016,7 +1016,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
 
         uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
         uint32_t a_leer = (restante < disponibles) ? restante : disponibles;
-        uint32_t dir_local = dir_actual - stick->base_global;
+        //uint32_t dir_local = dir_actual - stick->base_global;
 
         // Aritmetica de punteros directamente sobre el buffer de la salida
         uint8_t* destino_actual = (uint8_t*)buffer_resultado + bytes_leidos;
@@ -1113,7 +1113,7 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
         t_memory_stick* stick = buscar_stick(dir_act);
         uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
         uint32_t a_leer =  (rest < disp) ? rest : disp;
-        uint32_t dir_local = dir_act - stick->base_global;
+        //uint32_t dir_local = dir_act - stick->base_global;
 
         /**
          * TODO: Implementar comunicacion con socket
@@ -1136,7 +1136,7 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
         t_memory_stick* stick = buscar_stick(dir_act);
         uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
         uint32_t a_escribir = (rest < disp) ? rest : disp;
-        uint32_t dir_local = dir_act - stick->base_global;
+        //uint32_t dir_local = dir_act - stick->base_global;
 
         /**
          * TODO: Implementar comunicacion con socket

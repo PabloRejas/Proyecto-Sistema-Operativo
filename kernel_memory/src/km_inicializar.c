@@ -5,6 +5,9 @@ t_config *config;
 int socket_servidor;
 char *path_base_scripts = NULL;
 char* algoritmo_asignacion;
+int retardo_instruccion = 0;
+int retardo_compactacion = 0;
+
 /*
 Lucas(sugerencia): estilo alineado a como tiene marcos en inicializar_cpu y yo en inicializar_kernel_scheduler xd
 
