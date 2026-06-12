@@ -5,6 +5,12 @@
 # Script para ejecutar todos los módulos a la vez desde la misma terminal
 # (y que se puedan conectar entre ellos)
 
+# Por defecto, se ejecuta solo 1 CPU. Se pueden agregar más CPUs ejecutando esto como:
+#    N_CPUS=[número] ./test.sh
+
+# Array de los procesos hijos que esta shell genera
+declare -a procesos_hijos
+
 function ejecutar () {
     # El primer argumento de la función es el nombre del módulo
     modulo="$1"
@@ -18,6 +24,7 @@ function ejecutar () {
 
     # Ejecutar el módulo con sus parámetros de consola (en segundo plano gracias al &)
     "$ejecutable" "$config" "$@" &
+    procesos_hijos+=($!)
 
     # Volver al directorio original
     popd > /dev/null
@@ -25,15 +32,26 @@ function ejecutar () {
 
 # Suena horrendo pero es lo que ocurre
 function matar_hijos () {
-    kill `pgrep --parent $$`
-}
+    # Pongo los PID en orden descendente para que finalicen "en LIFO" (así hay
+    # menos logs de errores de desconexión)
+    orden_inverso="$(printf "%s\n" "${procesos_hijos[@]}" | sort -nr)"
 
-printf "\nCompilando todos los módulos...\n\n"
+    for pid in $orden_inverso; do
+        # -0 para detectar errores. 2>/dev/null para no imprimir los errores
+        if kill -0 "$pid" 2>/dev/null; then
+            kill "$pid"
+            wait "$pid"
+        fi
+    done
+}
 
 function error_de_compilacion {
     printf "\nHubo errores de compilación\n\n"
     exit 1
 }
+
+
+printf "\nCompilando todos los módulos...\n\n"
 
 for modulo in cpu io kernel_memory kernel_scheduler memory_stick swap; do
     make -C "$modulo" || error_de_compilacion
@@ -41,8 +59,8 @@ done
 
 printf "\nCompilación finalizada. Ejecutando...\n\n"
 
-# Mata a todos los procesos hijos si el usuario presiona CTRL+C
-trap 'echo CTRL+C detectado; matar_hijos' INT
+# Mata a todos los procesos hijos si el usuario presiona CTRL+C o cierra algo
+trap 'echo CTRL+C detectado; matar_hijos' INT TERM HUP
 
 
 # Ejecutar todos los módulos a la vez (en segundo plano gracias al & dentro de la función ejecutar).
@@ -52,15 +70,20 @@ ejecutar kernel_memory
 sleep 0.5
 
 # Y repetir...
-ejecutar kernel_scheduler proceso_inicial.txt
+ejecutar kernel_scheduler ../scripts/proceso_inicial.txt
 sleep 0.5
 
 ejecutar memory_stick 1024
 sleep 0.5
 
-# Se pueden agregar más cpus
-ejecutar cpu 0
-#ejecutar cpu 1
+# Ejecutar la cantidad de CPUs que se pidió
+if [ ! -v N_CPUS ] ; then
+    # Valor predeterminado
+    N_CPUS=1
+fi
+for i in $(seq 0 $((N_CPUS-1)) ) ; do
+    ejecutar cpu $i
+done
 
 ejecutar io "STDIN" # Es case-insensitive (por ahora o tal vez por siempre)
 ejecutar io "STDOUT"
