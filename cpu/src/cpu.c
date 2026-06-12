@@ -25,7 +25,7 @@ void inicializar_cpu(int argc, char **argv) {
 
 uint32_t recibir_pid() {
     Paquete paquete;
-    esperar_paquete(&paquete, ENVIAR_PID, cpu.socket_kernel_scheduler);
+    esperar_paquete(&paquete, DEVOLVER_PID, cpu.socket_kernel_scheduler);
     uint32_t pid = buffer_leer_uint32(&paquete.payload);
     liberar_paquete(&paquete);
     return pid;

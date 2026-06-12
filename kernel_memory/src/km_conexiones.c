@@ -96,7 +96,7 @@ void atender_cliente(int socket_descriptor) {
                 case OP_MEM_ALLOC:
                 manejar_solicitud_alloc(socket_descriptor, &recibido);
                 break;
-                case OP_MEM_FREE:
+                case OP_MEM_FREE:{
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
                 bool ok = eliminar_segmento(pid, id_segmento);
@@ -106,10 +106,21 @@ void atender_cliente(int socket_descriptor) {
                 enviar_paquete(socket_descriptor, &respuesta);
                 destruir_buffer(&respuesta.payload);
                 break;
+                                 }
+
+                // TODO (Recibir un proceso creado por el Kernel Scheduler. Ej:
+                // el proceso inicial que se le pasa como parámetro de consola a KS)
+                case CREAR_PROCESO:{
+                    uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                    char *path = buffer_leer_string(&recibido.payload); // con el cwd del kernel scheduler
+                    log_warning(logger, "CREAR_PROCESO sin implementar (pid=%u path=%s)", pid, path);
+                    break;
+                                   }
+
                 default:
                     log_warning(logger, "Operación desconocida: %d", recibido.operacion);
                     break;
-                }  
+                }
                 
     }
 }

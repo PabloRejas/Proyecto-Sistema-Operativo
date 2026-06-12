@@ -93,6 +93,11 @@ switch(handshake.operacion){
         registrar_cpu(id_cpu, socket_descriptor); //lucas(26/5): sin esto el planificado no lo "ve"
         break;
     }
+    case HANDSHAKE_CPU_INTERRUPCIONES: {
+        uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
+        // MARCOS: TODO (mirar la función crear_conexiones() en cpu/src/cpu.c)
+        break;
+    }
     case HANDSHAKE_IO: {
         char *nombre_io = buffer_leer_string(&handshake.payload);
         log_info(logger, "IO %s Conectada", nombre_io);
@@ -150,6 +155,7 @@ while(1){
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             char *dispositivo = buffer_leer_string(&paquete.payload); //lucas(26/5): STDIN/STDOUT/SLEEP
             uint32_t argumento = buffer_leer_uint32(&paquete.payload); //tiempo (SLEEP) o direcion (STIND/STOOUT)
+            // MARCOS: falta recibir el tamaño en caso de STDIN o STDOUT, no?
 
             log_info(logger, "## (%u) - Solicito syscall: IO", pid);
 
