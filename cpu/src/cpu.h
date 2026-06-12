@@ -4,6 +4,7 @@
 #include <utils/base.h>
 #include <utils/compartidos/registros.h>
 #include <utils/conexion.h>
+#include <pthread.h>
 
 typedef struct {
     t_config *config;
@@ -18,12 +19,17 @@ typedef struct {
 
 extern CPU cpu;
 void inicializar_cpu(int argc, char **argv);
+void crear_conexiones();
+
 uint32_t recibir_pid();
 void solicitar_contexto();
 char *cpu_fetch();
 
 // testeando :(
 void cpu_decode_execute(char *instruccion_completa);
+
+void cpu_check_interrupt();
+
 void enviar_contexto();
 
 #endif

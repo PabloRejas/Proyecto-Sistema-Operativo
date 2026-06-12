@@ -1,5 +1,6 @@
 #include "cpu.h"
 #include "set_instrucciones.h"
+#include "cola_interrupciones.h"
 
 CPU cpu = {};
 
@@ -22,6 +23,24 @@ void inicializar_cpu(int argc, char **argv) {
     crear_directorio(log_dir);
     iniciar_logger(log_file, log_name, cpu.config);
 }
+
+void crear_conexiones() {
+    Paquete handshake = { .operacion = HANDSHAKE_CPU };
+    buffer_agregar_uint32(&handshake.payload, cpu.identificador);
+
+    cpu.socket_kernel_scheduler =
+        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
+
+    cpu.socket_kernel_memory =
+        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_MEMORY");
+
+    liberar_paquete(&handshake);
+
+    // KS recibe 2 handshake. El primero siempre es un HANDSHAKE_CPU y el
+    // segundo es un HANDSHAKE_CPU_INTERRUPCIONES
+    interrupciones_init(&cpu);
+}
+
 
 uint32_t recibir_pid() {
     Paquete paquete;
@@ -112,6 +131,21 @@ void cpu_decode_execute(char *instruccion_completa) {
 
     string_array_destroy(tokens);
     cpu.registros.pc++;
+}
+
+void cpu_check_interrupt() {
+
+    // ~~~~~~~~~~ WIP ~~~~~~~~~~ //
+
+    Interrupcion *i = buscar_interrupcion(cpu.pid);
+    if (i == NULL)
+        return;
+
+    enviar_contexto();
+    //paq.operacion = INTERRUPT;
+    //buffer_agregar_uint32(&paq.payload, cpu.pid);
+    //enviar_paquete(cpu.socket_kernel_scheduler, &paq);
+    //liberar_paquete(&paq);
 }
 
 void enviar_contexto() {
