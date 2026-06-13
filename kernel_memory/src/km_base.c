@@ -56,8 +56,8 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     size_t len = 0; //si el segundo parametro es 0, getline asigna memoria y actualiza el valor con el tamaño asignado
     //en vez de usar getline se podia con fgets, pero el buffer debia asignarle un limite a leer por linea, abierto a sugerencias
     while (getline(&linea, &len, file) != -1)  {
-        string_trim_right(&linea); //remueve los espacios en blanco al final de la linea, incuyendo el /n que indica el fin de una instruccion
         char* instruccion = string_duplicate(linea); //la instruccion leida se guarda en instruccion 
+        string_trim_right(&instruccion); //remueve los espacios en blanco al final de la linea, incuyendo el \n que indica el fin de una instruccion
         list_add(proceso->instrucciones, instruccion); //se añade la instruccion en la lista de instrucciones del proceso 
     }
     //libero memoria 
