@@ -875,46 +875,13 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
 
     pthread_mutex_lock(&mutex_memoria);
 
-    // Buscar el proceso
-    //char* key = string_itoa(pid);
-    //pthread_mutex_lock(&mutex_procesos);
-    //t_proceso* proceso = dictionary_get(procesos, key);
-    //free(key);
-
-    // if (proceso == NULL){
-    //     log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-    //     pthread_mutex_unlock(&mutex_procesos);
-    //     return false;
-    // }
-
-    // Traduccion de la MMU
-    //uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
-    //uint32_t num_segmento = direccion_logica / max_seg_size;
-    //uint32_t desplazamiento = direccion_logica % max_seg_size;
-
-    //t_segmento* segmento = buscar_segmento(proceso, num_segmento);
-
-    // Validacion SEG_FAULT
-    //if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
-    //    log_error(logger, "Error: SEGFAULT en escritura de proceso %u. Dir Lógica: %u, Tamaño: %u", pid, direccion_logica, tamanio);
-    //    pthread_mutex_unlock(&mutex_procesos);
-    //    return false;
-    //}
-
-    // Mutex a la memoria - Hago antes para asegurar que entre que desbloqueo un mutex y bloqueo el otro no hay condicion de carrera
-    //pthread_mutex_lock(&mutex_memoria);
-
-    //uint32_t dir_fisica_global = segmento->base + desplazamiento;
-    // Se libera el mutex una vez se traduce la direccion
-
-    //pthread_mutex_unlock(&mutex_procesos);
-    uint32_t bytes_escritos = 0;
-
+    
     log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, direccion_fisica, tamanio);
-
+    
     // Algoritmo de fragmentacion y acceso a memory sticks
     uint32_t dir_actual = direccion_fisica;
     uint32_t restante = tamanio;
+    uint32_t bytes_escritos = 0;
 
     while(restante > 0) {
         t_memory_stick* stick = buscar_stick(dir_actual);
@@ -975,38 +942,9 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
 void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bool* error_acceso) {
 
     *error_acceso = false;
-    
-    // Buscar el proceso
-    //char* key = string_itoa(pid);
-    //pthread_mutex_lock(&mutex_procesos);
-    //t_proceso* proceso = dictionary_get(procesos, key);
-    //free(key);
 
-    // if (proceso == NULL){
-    //     log_error(logger, "Error: No se encontró el proceso con PID %u", pid);
-    //     pthread_mutex_unlock(&mutex_procesos);
-    //     return NULL;
-    // }
-
-    // Traduccion de la MMU y validacion SEG_FAULT
-    // uint32_t max_seg_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
-    // uint32_t num_segmento = direccion_fisica / max_seg_size;
-    // uint32_t desplazamiento = direccion_fisica % max_seg_size;
-
-    //t_segmento* segmento = buscar_segmento(proceso, num_segmento);
-
-    // if(segmento == NULL || (desplazamiento + tamanio) > segmento->limite){
-    //     log_error(logger, "Error: SEGFAULT en lectura. Dir Lógica: %u, Tamaño: %u", direccion_logica, tamanio);
-    //     *error_acceso = true;
-    //     pthread_mutex_unlock(&mutex_procesos);
-    //     return NULL;
-    // }
     // Mutex para proteger la memoria global bloqueo antes de liberar para no causar deadlock
     pthread_mutex_lock(&mutex_memoria);
-
-    //uint32_t dir_fisica_global = segmento->base + desplazamiento;
-    //Liberamos despues de traducir
-    //pthread_mutex_unlock(&mutex_procesos);
     
     void* buffer_resultado = malloc(tamanio);
     uint32_t bytes_leidos = 0;
@@ -1047,7 +985,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
 
         // Recepcion de los datos enviados por el ms
         Paquete respuesta;
-        esperar_paquete(&respuesta, PAQUETE, stick->socket);
+        esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket);
         buffer_leer(&respuesta.payload, destino_actual, a_leer);
         liberar_paquete(&respuesta);
         
@@ -1200,10 +1138,10 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
 
         // Esperar respuesta de la lectura del stick
         Paquete respuesta;
-        esperar_paquete(&respuesta, PAQUETE, stick->socket);
+        esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket);
 
         // Copiar los datos del paquete al buffer temporal
-        buffer_leer(&respuesta.payload, (uint8_t*)buffer, stick->socket);
+        buffer_leer(&respuesta.payload, (uint8_t*)buffer+leidos, a_leer);
         liberar_paquete(&respuesta);
 
         leidos += a_leer;
@@ -1385,7 +1323,14 @@ void desregistrar_memory_stick(int socket_descriptor) {
         base_acumulada += stick->tamanio;
     }
 
+    // Una vez que recalculamos las bases de los sticks que quedan debemos consolidar
+    /**
+     * TODO: No estoy seguro si el consolidar está protegido o si deberia estar dentro del lock del mutex.
+     */
+    consolidar_huecos();
+    
     pthread_mutex_unlock(&mutex_memoria);
+
 
     log_error(logger, "## Memory Stick desconectado - Base: %u Tamanio: %u",
               stick_a_remover->base_global, stick_a_remover->tamanio);
