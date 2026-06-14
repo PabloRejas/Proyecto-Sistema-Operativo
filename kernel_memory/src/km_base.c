@@ -1313,7 +1313,6 @@ void realizar_compactacion(void) {
 void desregistrar_memory_stick(int socket_descriptor) {
     pthread_mutex_lock(&mutex_memoria);
 
-    // Buscar el stick por socket
     t_memory_stick* stick_a_remover = NULL;
     int index = -1;
 
@@ -1331,14 +1330,16 @@ void desregistrar_memory_stick(int socket_descriptor) {
         return;
     }
 
-    // Restar su tamaño de la memoria total
     memoria_total -= stick_a_remover->tamanio;
-
-    // Removerlo de la lista
     list_remove(memory_sticks, index);
 
-    // Su espacio queda corrupto — NO agregarlo como hueco libre
-    // porque los datos que tenia ya no son accesibles
+    // Recalcular bases de todos los sticks restantes
+    uint32_t base_acumulada = 0;
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        stick->base_global = base_acumulada;
+        base_acumulada += stick->tamanio;
+    }
 
     pthread_mutex_unlock(&mutex_memoria);
 
@@ -1347,7 +1348,6 @@ void desregistrar_memory_stick(int socket_descriptor) {
 
     destruir_memory_stick(stick_a_remover);
 }
-
 
 // Al recibir Ctrl+C, cerramos el socket servidor.
 // Esto hace que accept() falle inmediatamente con un error,

@@ -35,7 +35,17 @@ int main(int argc, char* argv[]) {
     memory_stick->socket_cliente = conectar_modulo_con_paquete(&paquete, config, "KERNEL_MEMORY");
 
     log_info(logger, "## Conectado a Kernel Memory"); // log obligatorio
-
+    
+        // Hilo dedicado para escuchar mensajes del KM (BSOD, etc)
+    int* socket_km = malloc(sizeof(int));
+    *socket_km = memory_stick->socket_cliente;
+    pthread_t hilo_km;
+    if (pthread_create(&hilo_km, NULL, thread_atender_km, socket_km) != 0) {
+        log_error(logger, "Error al crear hilo para Kernel Memory");
+        free(socket_km);
+        exit(EXIT_FAILURE);
+    }
+pthread_detach(hilo_km);
     // Loop principal: aceptar CPUs
     while (ms_ejecutando) {
         int socket_cpu = esperar_cliente(memory_stick->socket_servidor);

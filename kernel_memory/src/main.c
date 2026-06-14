@@ -41,9 +41,6 @@ int main(int argc, char *argv[]) {
         pthread_detach(thread);
     }
     
-    // Avisar a MS y Swap antes de liberar todo
-    // Se hace aqui, fuera del signal handler, donde es seguro usar malloc y sockets
-    avisar_bsod_a_modulos();
     
     //se libera memoria
     log_info(logger, "Cerrando Kernel Memory...");

@@ -9,7 +9,8 @@ void atender_kernel_memory(int socket_km) {
         Paquete recibido;
         if (!recibir_paquete(socket_km, &recibido)) {
             log_error(logger, "## KM desconectado — cerrando Memory Stick");
-            raise(SIGINT);
+            // kill al proceso entero con SIGINT, no raise que va al hilo actual
+            kill(getpid(), SIGINT);
             return;
         }
 
@@ -23,7 +24,7 @@ void atender_kernel_memory(int socket_km) {
             case BSOD:
                 log_error(logger, "## BSOD recibido — cerrando Memory Stick");
                 liberar_paquete(&recibido);
-                raise(SIGINT);
+                kill(getpid(), SIGINT);
                 return;
             default:
                 log_warning(logger, "Operacion desconocida desde KM: %d", recibido.operacion);
