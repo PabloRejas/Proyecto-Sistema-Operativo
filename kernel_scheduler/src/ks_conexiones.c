@@ -429,6 +429,10 @@ void *atender_kernel_memory(void *sin_uso){
             log_warning(logger, "Memoria corrupta detectada -- iniciando BSOD"); //para el debugging
 
             finalizar_todos_los_procesos_con("BSOD");
+            Paquete apagado;
+            crear_paquete(&apagado, BSOD);
+            enviar_a_kernel_memory(&apagado);
+            liberar_paquete(&apagado);
             //el TP dice q el KS se cierra despues de BSOD,no q sigue ejecutando
             log_info(logger, "Kernel Scheduler finalizando por BSOD");
             exit(EXIT_FAILURE);

@@ -202,8 +202,10 @@ void encolar_al_principio_ready(t_proceso *proceso){
     proceso->estado = ESTADO_READY;
     if(strcmp(planificador_algoritmo, "CMN") == 0){
         //en CMN, principio de la cola de SU prioridad (no la global)
+        pthread_mutex_lock(&mutex_colas_cmn);
         t_list *cola = list_get(colas_ready_cmn, proceso->prioridad);
         list_add_in_index(cola, 0, proceso);   //commons xd, mete en posicion 0
+        pthread_mutex_unlock(&mutex_colas_cmn);
     } else {
         pthread_mutex_lock(&mutex_cola_ready);
         list_add_in_index(cola_ready, 0, proceso);
