@@ -9,6 +9,8 @@ void crear_buffer(Buffer *buffer) {
 void destruir_buffer(Buffer *buffer) {
     // free(NULL) no hace nada :D
     free(buffer->stream);
+    // nombre engañoso, pone todo en 0
+    crear_buffer(buffer);
 }
 
 void buffer_agregar(Buffer *restrict buffer, const void *restrict data, uint32_t size) {

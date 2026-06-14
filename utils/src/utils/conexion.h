@@ -139,7 +139,7 @@ bool enviar_paquete(int socket, const Paquete *paquete);
 bool recibir_paquete(int socket, Paquete *paquete);
 
 // Espera a recibir un paquete con cierto op_code y descarta todos los demás.
-void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket);
+bool esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.
