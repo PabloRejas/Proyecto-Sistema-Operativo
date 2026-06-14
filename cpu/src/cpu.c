@@ -1,6 +1,7 @@
 #include "cpu.h"
 #include "set_instrucciones.h"
 #include "cola_interrupciones.h"
+#include "mmu.h"
 
 CPU cpu = {};
 
@@ -31,10 +32,20 @@ void crear_conexiones() {
     cpu.socket_kernel_scheduler =
         conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
 
-    cpu.socket_kernel_memory =
-        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_MEMORY");
-
+    cpu.socket_kernel_memory = nueva_conexion(&handshake, cpu.config, "KERNEL_MEMORY");
     liberar_paquete(&handshake);
+
+    Paquete respuesta_km;
+    recibir_paquete(cpu.socket_kernel_memory, &respuesta_km);
+    if (respuesta_km.operacion != HANDSHAKE_OK) {
+        log_error(logger, "El handshake con Kernel Memory falló");
+        abort();
+    }
+    mmu.segment_max_size = buffer_leer_uint32(&respuesta_km.payload);
+    liberar_paquete(&respuesta_km);
+
+    log_debug(logger, "segment_max_size = %u", mmu.segment_max_size);
+
 
     // KS recibe 2 handshake. El primero siempre es un HANDSHAKE_CPU y el
     // segundo es un HANDSHAKE_CPU_INTERRUPCIONES

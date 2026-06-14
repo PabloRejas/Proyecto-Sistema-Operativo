@@ -21,11 +21,22 @@ void atender_cliente(int socket_descriptor) {
         case HANDSHAKE_CPU: {
             uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
             log_info(logger, "CPU ID: %d Conectada", id_cpu);
+
+            // TODO: cargar del config
+            uint32_t seg_max_size = 256;
+
+            // Enviarle a CPU el seg_max_size
+            Paquete respuesta = { .operacion = HANDSHAKE_OK };
+            buffer_agregar_uint32(&respuesta.payload, seg_max_size);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
             break;
                             }
         case HANDSHAKE_KS:
             socket_kernel_scheduler = socket_descriptor;
            log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_kernel_scheduler);
+
+            enviar_handshake(socket_descriptor,HANDSHAKE_OK);
             break;
         case HANDSHAKE_MS:
             es_memory_stick = true; 
@@ -42,7 +53,7 @@ void atender_cliente(int socket_descriptor) {
                 log_warning(logger, "## KS no conectado aun, se avisara cuando se conecte");
             }
 
-        
+            enviar_handshake(socket_descriptor,HANDSHAKE_OK);
             break;
         case HANDSHAKE_SWAP:
 
@@ -52,6 +63,7 @@ void atender_cliente(int socket_descriptor) {
             socket_swap = socket_descriptor;
 
             log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u y Tamaño total: %u", tamanio_bloque, tamanio_swap_total);
+            enviar_handshake(socket_descriptor,HANDSHAKE_OK);
             break;
 
         default:
@@ -61,7 +73,6 @@ void atender_cliente(int socket_descriptor) {
             return;
     }
     liberar_paquete(&handshake);
-    enviar_handshake(socket_descriptor,HANDSHAKE_OK);
 
     while (1) {
         Paquete recibido;

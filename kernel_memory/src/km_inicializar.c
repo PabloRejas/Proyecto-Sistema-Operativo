@@ -34,6 +34,7 @@ void inicializar_kernel_memory(void) {
     char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
 
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
+    // Marcos: TODO: Almacenar el seg_max_size para luego pasárselo a la CPU en el momento del handshake.
     int seg_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
     algoritmo_asignacion = config_get_string_value(config, "ALLOCATION_STRATEGY");
     retardo_instruccion = config_get_int_value(config, "INSTRUCTION_DELAY");
