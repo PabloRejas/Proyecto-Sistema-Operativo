@@ -220,10 +220,21 @@ while(1){
 
             t_proceso *despertado = mutex_unlock(nombre_mutex, pid);
             if(despertado){
+                if(sacar_de_blocked_por_pid(despertado->pid) != NULL){
                 //lucas(26/5): habiia alguien esperando, el primero de la cola  FIFO recbe el mutex y vuelve a READY
                 cambiar_estado_proceso(despertado, ESTADO_READY);
                 agregar_a_ready(despertado);
                 evaluar_desalojo_por_prioridad(despertado);
+                } else{
+                    //lucas(13/6):no estaba en blocked --> el timer ya lo suspendio mientras esperaba el
+                    //mutex va a SUSP READY, NO a READY directo
+                    t_proceso *suspendido = sacar_de_susp_blocked_por_pid(despertado->pid);
+                    if(suspendido != NULL){
+                        cambiar_estado_proceso(suspendido, ESTADO_SUSP_READY);
+                        agregar_a_susp_ready(suspendido);
+                    }
+                }
+                
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);

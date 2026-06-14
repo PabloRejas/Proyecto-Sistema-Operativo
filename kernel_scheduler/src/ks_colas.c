@@ -26,6 +26,8 @@ pthread_mutex_t mutex_susp_blocked = PTHREAD_MUTEX_INITIALIZER;
 t_list *cola_susp_ready = NULL;
 pthread_mutex_t mutex_susp_ready = PTHREAD_MUTEX_INITIALIZER;
 
+pthread_mutex_t mutex_colas_cmn = PTHREAD_MUTEX_INITIALIZER;
+
 
 void inicializar_colas(void){
     cola_new = list_create();
@@ -233,25 +235,32 @@ void agregar_a_ready_cmn(t_proceso *proceso){
     /*lucas(27/5): la prioridad del proceso viene del INIT_PROC, si esta fuera de rango, el TP
     dice q no se planifica (cita literal): "no se deberan planificar Procesos que tengan un nivel de prioridad
     fuera del rango definido dentro del archivo de configuracion"  */
+    pthread_mutex_lock(&mutex_colas_cmn);
     if(proceso->prioridad >= cantidad_colas_cmn){
         log_warning(logger, "PID %u tiene prioridad %u fiera de rango (max %u) -- no se planifica",
             proceso->pid, proceso->prioridad, cantidad_colas_cmn - 1);
+            pthread_mutex_unlock(&mutex_colas_cmn);
             return;
     }
     //lucas(27/5): lo meto al final de la cola q corresponde, FIFO/RR igual recorren con list_remove(0)
     t_list *cola = list_get(colas_ready_cmn, proceso->prioridad);
     list_add(cola, proceso);
+    pthread_mutex_unlock(&mutex_colas_cmn);
 }
 
 //lucas(27/5): prioridad 0 = la MAS prioritariam, por lo que recorro de 0 a N-1 y devuelvo
 //el primero q encuentre en una cola q no este vacia
 t_proceso *sacar_de_cmn(void){
+    pthread_mutex_lock(&mutex_colas_cmn);
     for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
         t_list *cola = list_get(colas_ready_cmn, i);
         if(!list_is_empty(cola)){
-            return list_remove(cola, 0);
+            t_proceso *proceso = list_remove(cola, 0);
+            pthread_mutex_unlock(&mutex_colas_cmn);
+            return proceso;
         }
     }
+    pthread_mutex_unlock(&mutex_colas_cmn);
     return NULL; //ninguna cola tiene procesos, no hay nada para sacar xd
 }
 
@@ -272,12 +281,17 @@ t_proceso *buscar_proceso_por_pid(uint32_t pid){
 
     //lucas(4/6):busco en READY(CMN o FIFO/RR segun config)
     if(strcmp(planificador_algoritmo, "CMN") == 0){
+        pthread_mutex_lock(&mutex_colas_cmn);
         //recorro cada cola de prioridad
         for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
             t_list *cola_de_prioridad = list_get(colas_ready_cmn, i);
             resultado = list_find(cola_de_prioridad, coincide_con_pid);
-            if(resultado) return resultado;
+            if(resultado){
+                pthread_mutex_unlock(&mutex_colas_cmn);
+                return resultado;
+            }
         }
+        pthread_mutex_unlock(&mutex_colas_cmn);
     } else {
         pthread_mutex_lock(&mutex_cola_ready);
         resultado = list_find(cola_ready, coincide_con_pid);
@@ -313,6 +327,7 @@ void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior){
 
     if(prioridad_anterior >= cantidad_colas_cmn) return;
     
+    pthread_mutex_lock(&mutex_colas_cmn);
     //saco el proceso de la cola de su prio vieja (puede no estar si esta en EXEC)
     t_list *cola_de_prioridad_vieja = list_get(colas_ready_cmn, prioridad_anterior);
     bool es_el_proceso_buscado(void *elemento){
@@ -321,6 +336,7 @@ void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior){
     }
     list_remove_by_condition(cola_de_prioridad_vieja, es_el_proceso_buscado);
     //lo meto en la cola de su prio nueva (al final, FIFO)
+    pthread_mutex_unlock(&mutex_colas_cmn);
     agregar_a_ready_cmn(proceso);
 }
 

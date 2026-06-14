@@ -100,7 +100,7 @@ void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso){
     cambiar_estado_proceso(proceso, ESTADO_EXEC); 
     char clave_cpu[16];
     snprintf(clave_cpu, 16, "%d", cpu_id); 
-    dictionary_put(procesos_en_exec, clave_cpu, proceso);  
+    asignar_a_exec(clave_cpu, proceso); 
 }
 //~~~~~~~~~~~~~~~~~~~~~ TIMER DE QUANTIM RR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(25/5):struct chiquito q viaja al hilo del timer
