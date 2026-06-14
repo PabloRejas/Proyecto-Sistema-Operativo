@@ -82,4 +82,6 @@ extern pthread_mutex_t mutex_susp_ready;
 void agregar_a_susp_ready(t_proceso *proceso);
 t_proceso *sacar_de_susp_blocked_por_pid(uint32_t pid);
 t_proceso *sacar_de_susp_ready_por_pid(uint32_t pid);
+
+void registrar_socket_interrupciones(uint32_t id_cpu, int socket_interrupciones);
 #endif

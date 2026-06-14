@@ -32,11 +32,11 @@ int conectar_kernel_memory(void){
     enviar_handshake(socket_kernel_memory, HANDSHAKE_KS);
     op_code respuesta = recibir_handshake(socket_kernel_memory);
 
-    if (respuesta == HANDSHAKE_OK){
+    if(respuesta == HANDSHAKE_OK){
         log_info(logger, "## Conectado a Kernel Memory");
         //lucas(12/6): apenas cierra el handshake levantamos el hilo lector, igual que hacemos con cada clioete del servidor
         pthread_t hilo_lector_kernel_memory;
-         pthread_create(&hilo_lector_kernel_memory, NULL, atender_kernel_memory, NULL);
+        pthread_create(&hilo_lector_kernel_memory, NULL, atender_kernel_memory, NULL);
         pthread_detach(hilo_lector_kernel_memory);
         return 0;}
 
@@ -52,9 +52,9 @@ void iniciar_servidor_kernel_scheduler(void){
     log_info(logger, "Escuchando en puerto %s...", puerto_escucha);
 
     // loop infinito aceptando clientes
-    while (1){
+    while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
-        if (socket_cliente == -1)
+        if(socket_cliente == -1)
             continue;
 
         int *socket_para_hilo = malloc(sizeof(int));
@@ -100,7 +100,7 @@ switch(handshake.operacion){
     }
     case HANDSHAKE_CPU_INTERRUPCIONES: {
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
-        // MARCOS: TODO (mirar la función crear_conexiones() en cpu/src/cpu.c)
+        registrar_socket_interrupciones(id_cpu, socket_descriptor); //chau warning de id_cpu xd
         break;
     }
     case HANDSHAKE_IO: {
@@ -216,7 +216,6 @@ while(1){
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             char *nombre_mutex = buffer_leer_string(&paquete.payload);
             (void)id_cpu; //UNLOCK no bloquea ni desaloja al q libera, solo despierta a otro
-
             log_info(logger, "## (%u) - Solicito syscall: MUTEX_UNLOCK", pid);
 
             t_proceso *despertado = mutex_unlock(nombre_mutex, pid);
@@ -240,14 +239,12 @@ while(1){
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
-            if (proceso == NULL) { //ando probando los logs en si
+            if(proceso == NULL){ //ando probando los logs en si
                 log_warning(logger, "SYSCALL_EXIT pero el proceso %u no esta en EXEC (probable doble syscall de la CPU)", pid);
                 break;
             }
             cambiar_estado_proceso(proceso, ESTADO_EXIT);
-
             log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCES", proceso->pid);
-
             avisar_km_destruir_proceso(pid);
             destruir_proceso(proceso);
             break;
@@ -297,7 +294,7 @@ while(1){
         case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-            if (proceso != NULL) {
+            if(proceso != NULL){
             log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez

@@ -1,6 +1,6 @@
 #include "ks_planificador.h"
 #include "ks_colas.h"
-#include <unistd.h> //para el usleep xd
+#include <unistd.h>
 #include <semaphore.h> 
 
 sem_t sem_cpus_desalojadas;
@@ -12,14 +12,10 @@ bool flag_planificacion_pausada = false;
 static t_list *procesos_desalojados_compactacion = NULL;
 static void solicitar_suspension_a_km(uint32_t pid);
 
-
-
 void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
-    if (proceso == NULL) return; //para evitar que se rompa con null
-
+    if(proceso == NULL) return; //para evitar que se rompa con null
     estado_proceso estado_anterior = proceso->estado;//primeroo guardamos antes de pisarlo para el log xd
     proceso->estado = nuevo_estado; 
-
     log_info(logger, "## (%u) Pasa del estado %s al estado %s",
              proceso->pid,
              estado_a_string(estado_anterior),
@@ -27,12 +23,10 @@ void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
 }
 // ~~~~~~~~~~~~~~~~~~~~~~~~ HILO DEL PLANIFICADPR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-
 //un hilo aparte que se va a dedicar moverse entre colas
-static void *bucle_planificador(void *arg) { //no creo que lo usemos en otro lado
+static void *bucle_planificador(void *arg){ //no creo que lo usemos en otro lado
     (void)arg; //pthread_create me exigia void*(*)(void*), pero no usamos arg xd, igual creo que se ouede mejorar
-
-    while (1) {
+    while(1){
         planificar_largo_plazo(); 
         planificar_corto_plazo();   
         usleep(50000); //50ms para que no se coma la CPU al pedo, igual en el tp no se emnciona ningun valor 
@@ -40,7 +34,7 @@ static void *bucle_planificador(void *arg) { //no creo que lo usemos en otro lad
     return NULL;
 }
 //la llama el main una sola vez para arrancar el planificador aparte, en otro hilo
-void iniciar_hilo_planificador(void) {
+void iniciar_hilo_planificador(void){
     pthread_t hilo_planificador;
     pthread_create(&hilo_planificador, NULL, bucle_planificador, NULL);
     pthread_detach(hilo_planificador);  //le decimos al sistema que se libere solo cuando termine, no vamos a hacer join (igual el while(1) nunca termina xd)
@@ -48,58 +42,50 @@ void iniciar_hilo_planificador(void) {
 }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~ P. LARHO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-void planificar_largo_plazo(void) {
+void planificar_largo_plazo(void){
     t_proceso *proceso = sacar_de_new(); //hay alguien esperando a ser atendido?????
-    if (!proceso) return;  // nop, entonces salimos
-
+    if(!proceso) return;  // nop, entonces salimos
     cambiar_estado_proceso(proceso, ESTADO_READY); 
     agregar_a_ready(proceso);  
-
     evaluar_desalojo_por_prioridad(proceso); //lucas(4/6): solo si QUEUE_PREEMPTION=TRUE
 }
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~ P. CORTO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
 
 //decide que proceso ejecutar segun el algorimo
 //lucas(27/5): antes en el checkp2 lo deje para que haga solo FIFO+RR
 //ahora con el checkpoint 3 si el algoritmo es CMN, usamos sacar_de_cmn en lugar del sacar_de_ready
 t_proceso *elegir_siguiente_de_ready(void) {
-    if (strcmp(planificador_algoritmo, "FIFO") == 0
-     || strcmp(planificador_algoritmo, "RR") == 0) {
+    if(strcmp(planificador_algoritmo, "FIFO") == 0 || strcmp(planificador_algoritmo, "RR") == 0){
         return sacar_de_ready();  
     }
     if(strcmp(planificador_algoritmo, "CMN") == 0){
         return sacar_de_cmn();
     }
     log_warning(logger, "Algoritmo desconocido_ %s", planificador_algoritmo);
-
     return NULL; 
 }
 
 //lucas(8/5): recorre TODAS las CPUs conectadas, asu tenemos multi-CPU sin nada raro xd
 void planificar_corto_plazo(void) {
     if(flag_planificacion_pausada) return; //lucas(27/5): la idea es que si estamos en plena compactacion, no dispatchear procesos a las CPUs (las tablas de segmentos las estaran moviendo KM)
-    if (!cpus_conectadas || list_is_empty(cpus_conectadas)) return; //si no hay CPUs no hay nada que hacer, ni modo
+    if(!cpus_conectadas || list_is_empty(cpus_conectadas)) return; //si no hay CPUs no hay nada que hacer, ni modo
 
-    for (int i = 0; i < list_size(cpus_conectadas); i++) { //lucas(8/5): iteramos cada CPU conectada y vemos si alguna esya libre
+    for(int i = 0; i < list_size(cpus_conectadas); i++){ //lucas(8/5): iteramos cada CPU conectada y vemos si alguna esya libre
         t_cpu_info *cpu = list_get(cpus_conectadas, i);
 
         //convertimos el cpu_id a string porque el dictionary de commons usa strings como key
         char *clave_cpu = string_itoa(cpu->id_cpu);
 
  //lucas(8/5): esta CPU tiene un proceso ejecutando???? Sisi --> la salteamos, no le vamos a pisar el laburo xd       
-        if (dictionary_has_key(procesos_en_exec, clave_cpu)) {
+        if(dictionary_has_key(procesos_en_exec, clave_cpu)){
             free(clave_cpu); 
             continue;
         }
         free(clave_cpu); 
-
         t_proceso *proceso = elegir_siguiente_de_ready(); //lucas(8/5): cpu libre, buscamos el proximo proceso en READY
-        if (!proceso) break; //pensar que si READY esta vacio ya no tiene sentido seguir mirando las otras CPUs
+        if(!proceso) break; //pensar que si READY esta vacio ya no tiene sentido seguir mirando las otras CPUs
 
         asignar_proceso_a_cpu(cpu->id_cpu, proceso);
-
         iniciar_temporizador_quantum(cpu->id_cpu, proceso->pid); //<----- lucas(25/5): aca esta la clave, si es RR arranca el timer, peeeero si es FIFO no hace nada
 
         Paquete paquete_envio_pid;
@@ -110,13 +96,11 @@ void planificar_corto_plazo(void) {
     } 
 }
 
-void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso) {
+void asignar_proceso_a_cpu(int cpu_id, t_proceso *proceso){
     cambiar_estado_proceso(proceso, ESTADO_EXEC); 
-
     char clave_cpu[16];
     snprintf(clave_cpu, 16, "%d", cpu_id); 
     dictionary_put(procesos_en_exec, clave_cpu, proceso);  
-
 }
 //~~~~~~~~~~~~~~~~~~~~~ TIMER DE QUANTIM RR ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(25/5):struct chiquito q viaja al hilo del timer
@@ -144,7 +128,8 @@ static void *bucle_temporizador_quantum(void *arg){
         buffer_agregar_uint32(&paquete_fin.payload, temporizador->pid);
 
         t_cpu_info *cpu = cpu_info_por_id(temporizador->id_cpu);
-        if(cpu != NULL) enviar_paquete(cpu->socket_datos, &paquete_fin);
+        if(cpu != NULL && cpu->socket_interrupcion != -1)
+            enviar_paquete(cpu->socket_interrupcion, &paquete_fin);
         liberar_paquete(&paquete_fin);
 
         log_info(logger, "## (%u) - Desalojado por fin de quantum", temporizador->pid);
@@ -152,7 +137,7 @@ static void *bucle_temporizador_quantum(void *arg){
     free(temporizador); //el free aca porq nadie mas tiene el puntero a este struct (es solo nuestro)
     return NULL;
 }
-//lucas(25/5): la llama planificador_corto_plazo cuando hace READY -->EXEC spñp arramca si es RR
+//lucas(25/5): la llama planificador_corto_plazo cuando hace READY -->EXEC solo arranca si es RR
 //(en FIFO no hay Q, asi q hacemos return temprano y listo)
 void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid){
     if(strcmp(planificador_algoritmo, "RR") != 0) return; //FIFO ni se entera
@@ -171,7 +156,7 @@ void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid){
 }
 //~~~~~~~~~~~~~~~~~~~~~~~~~~ PEDIDO COMPACTACION + COORDINACION DEL DESALOJO ~~~~~~~~~~~~~~~~~~~~
 //lucas(27/5): la llama ks_inicializar.c una vez al arrancar el KS, asi el semaforo arranca en 0
-void inicializar_compactacion(void) {
+void inicializar_compactacion(void){
     sem_init(&sem_cpus_desalojadas, 0, 0);   //arranca en 0 , el primer sem_wait se bloquea hasta el primer sem_post
 }
 
@@ -188,7 +173,10 @@ void desalojar_todas_las_cpus(void){
         cpus_a_esperar++;
         Paquete paquete;
         crear_paquete(&paquete, FIN_QUANTUM);
-        enviar_paquete(cpu->socket_datos, &paquete);
+        if(cpu->socket_interrupcion != -1){
+            cpus_a_esperar++; //lucas(13/6): solo cuento la q REALMENTE desalojo
+            enviar_paquete(cpu->socket_interrupcion, &paquete);
+        }
         liberar_paquete(&paquete);
     }
     pthread_mutex_unlock(&mutex_cpus_conectadas);
@@ -210,9 +198,9 @@ void registrar_cpu_desalojada(t_proceso *proceso){
     sem_post(&sem_cpus_desalojadas); //un post por cada CPU q se desalojo xd
 }
 
-void encolar_al_principio_ready(t_proceso *proceso) {
+void encolar_al_principio_ready(t_proceso *proceso){
     proceso->estado = ESTADO_READY;
-    if(strcmp(planificador_algoritmo, "CMN") == 0) {
+    if(strcmp(planificador_algoritmo, "CMN") == 0){
         //en CMN, principio de la cola de SU prioridad (no la global)
         t_list *cola = list_get(colas_ready_cmn, proceso->prioridad);
         list_add_in_index(cola, 0, proceso);   //commons xd, mete en posicion 0
@@ -263,7 +251,8 @@ void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado){
             Paquete pq;
             crear_paquete(&pq, FIN_QUANTUM);
             buffer_agregar_uint32(&pq.payload, en_exec->pid);
-            enviar_paquete(cpu->socket_datos, &pq);
+            if(cpu->socket_interrupcion != -1)
+                enviar_paquete(cpu->socket_interrupcion, &pq); //lucas(13/6): el FIN_QUANTUM va por el socket de interrupciones
             liberar_paquete(&pq);
 
             log_info(logger, "## (%u) Prioridad: %u - Desalojado por cola más prioritaria por el proceso %u con prioridad %u",
@@ -278,10 +267,10 @@ void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado){
 /*LUCAS(6/6): funcion q recorre TODAS las colas del KS y finaliza cada proceso q encuentre
 La idea es q sea generica con el motivo, asi tambien la podemos usar despues para otros casos
 (ej: SYSCALL_EXIT podria llamar a una version indivisual, o cierre del sistema), por ahora la uso solo BSOD*/
-void finalizar_todos_los_procesos_con(const char *motivo) {
+void finalizar_todos_los_procesos_con(const char *motivo){
 
     //lucas(6/6): cierre interno, cambio estado a EXIT y loggeo, lo uso por cada cola via list_iterate
-    void finalizar_proceso_actual(void *elemento) {
+    void finalizar_proceso_actual(void *elemento){
         t_proceso *proceso_actual = elemento;
         cambiar_estado_proceso(proceso_actual, ESTADO_EXIT);
         log_info(logger, "## (%u) finalizó su ejecución con motivo de %s", proceso_actual->pid, motivo);
@@ -292,8 +281,8 @@ void finalizar_todos_los_procesos_con(const char *motivo) {
     pthread_mutex_unlock(&mutex_cola_new);
     //lucas(6/6): cola READY ----------------------------------------- ----------------------------------------
     //si el algoritmo es CMN tengo N colas, sino tengo 1 sola (FIFO/RR)
-    if (strcmp(planificador_algoritmo, "CMN") == 0) {
-        for (uint32_t i = 0; i < cantidad_colas_cmn; i++) {
+    if(strcmp(planificador_algoritmo, "CMN") == 0){
+        for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
             t_list *cola_de_prioridad = list_get(colas_ready_cmn, i);
             list_iterate(cola_de_prioridad, finalizar_proceso_actual);
         }
@@ -309,7 +298,7 @@ void finalizar_todos_los_procesos_con(const char *motivo) {
     //lucas(6/6): procesos en EXEC, estos viven en el dictionary procesos_en_exec (no en una lista)
     //hago un wrapper distinto porq dictionary_iterator pasa (clave, valor), distinto a list_iterate q pasa solo (valor)
     pthread_mutex_lock(&mutex_exec);
-    void finalizar_proceso_del_dict(char *clave, void *elemento) { 
+    void finalizar_proceso_del_dict(char *clave, void *elemento){ 
         finalizar_proceso_actual(elemento); //ignoro la clave (que era el id_cpu como string)
     }
     dictionary_iterator(procesos_en_exec, finalizar_proceso_del_dict);   //commons xd
@@ -320,11 +309,11 @@ void finalizar_todos_los_procesos_con(const char *motivo) {
 /*lucas(6/6): cita " por cada Proceso que entre al estado BLOCK, se deberá esperar un tiempo determinado por archivo de
  configuración. Si al transcurrir dicho tiempo el Proceso aún continúa en estado BLOCK, se lo deberá mover al estado SUSP. BLOCK" 
  aprovecho q el patron es EL MISMO q el timer quantum (bucle_temporizador_quantum)*/
-typedef struct {
+typedef struct{
     uint32_t pid;
 } t_temporizador_suspension;
 
-static void *bucle_timer_suspension(void *arg) {
+static void *bucle_timer_suspension(void *arg){
     t_temporizador_suspension *temporizador = arg;
     usleep(suspension_timeout * 1000); 
     //lucas(6/6):chequeo si el proceso TODAVIA esta en cola_blocked. si si --> suspender, si no --> fantasma xd  
@@ -336,7 +325,7 @@ static void *bucle_timer_suspension(void *arg) {
     t_proceso *proceso = list_remove_by_condition(cola_blocked, coincide_con_pid_temporizador);
     pthread_mutex_unlock(&mutex_cola_blocked);
 
-    if (proceso != NULL) {
+    if(proceso != NULL){
         //lucas(6/6): sigue en BLOCK despues del timeout --> lo suspendo
         //le aviso a KM q mueva los segmentos del proceso a SWAP (eso lo hace Pablo/Uri)
 
@@ -351,7 +340,7 @@ static void *bucle_timer_suspension(void *arg) {
 }
 
 //lucas(6/6): le mando al KM q mueva los segmentos del proceso a SWAP
-static void solicitar_suspension_a_km(uint32_t pid) {
+static void solicitar_suspension_a_km(uint32_t pid){
     Paquete paquete;
     crear_paquete(&paquete, SUSPENDER_PROCESO);
     buffer_agregar_uint32(&paquete.payload, pid);
@@ -360,7 +349,7 @@ static void solicitar_suspension_a_km(uint32_t pid) {
 }
 
 //lucas(6/6): le pido al KM q restaure los segmentos del proceso desde SWAP a memoria
-static void solicitar_desuspension_a_km(uint32_t pid) {
+static void solicitar_desuspension_a_km(uint32_t pid){
     Paquete paquete;
     crear_paquete(&paquete, DESUSPENDER_PROCESO);
     buffer_agregar_uint32(&paquete.payload, pid);
@@ -370,8 +359,7 @@ static void solicitar_desuspension_a_km(uint32_t pid) {
 
 //lucas(6/6): la llama el switch del KS cuando un proceso entra a BLOCK
 //desde el case SYSCALL_IO y el case SYSCALL_MUTEX_LOCK (cuando devuelve false)
-
-void iniciar_temporizador_suspension(uint32_t pid) {
+void iniciar_temporizador_suspension(uint32_t pid){
     t_temporizador_suspension *temporizador = malloc(sizeof(t_temporizador_suspension));
     temporizador->pid = pid;
     pthread_t hilo;
@@ -382,12 +370,11 @@ void iniciar_temporizador_suspension(uint32_t pid) {
 //lucas(6/6): cita TP: "se evaluará primero el q lleve mayor tiempo suspendido"
 //numero MAS chico de prioridad = MAS prioritari
 //numero MAS chico de momento_suspension = MAS tiempo suspenddo
-static bool comparar_procesos_suspendidos(void *elemento_a, void *elemento_b) {
+static bool comparar_procesos_suspendidos(void *elemento_a, void *elemento_b){
     t_proceso *proceso_a = elemento_a;
     t_proceso *proceso_b = elemento_b;
-
     //lucas(6/6)primero comparo prioridad, el de menor prioridad va primero (mas prioritario)
-    if (proceso_a->prioridad != proceso_b->prioridad)
+    if(proceso_a->prioridad != proceso_b->prioridad)
         return proceso_a->prioridad < proceso_b->prioridad;
 
     //lucas(6/6):empate de prioridad: el q lleva MAS tiempo suspendido va primero
@@ -400,15 +387,14 @@ ordeno la cola_susp_ready por prioridad+antiguedad, recorro de mayor a menor pri
 q des-suspenda. Si KM dice OK, paso el proceso a READY. Si no, lo dejo en cola_susp_ready esperando otro ESPACIO_LIBRE
 TP cita: "se recorrerán todos los Procesos suspendidos por orden de prioridad y se iran des-suspendiendo si
 cuentan con espacio disponible para re-crear todos sus segmentos"*/
-void intentar_desuspender_procesos(void) {
+void intentar_desuspender_procesos(void){
     pthread_mutex_lock(&mutex_susp_ready);
 
     //ordenar la cola usando list_sort de commons
     list_sort(cola_susp_ready, comparar_procesos_suspendidos);
-
     //lucas(6/6): recorrer y des-suspender cada uno, mando DESUSPENDER_PROCESO al KM en orden
     //El KM real deberia responder OK/ERROR ponele, pero todavia no esta 
-    for (int i = 0; i < list_size(cola_susp_ready); i++) {
+    for(int i = 0; i < list_size(cola_susp_ready); i++){
         t_proceso *proceso = list_get(cola_susp_ready, i);
         solicitar_desuspension_a_km(proceso->pid);
         //lucas(6/6):por ahora confio en q el KM va a poder y lo paso a READY directo
@@ -418,6 +404,5 @@ void intentar_desuspender_procesos(void) {
     }
     //lucas(6/6):limpio la cola  todos los q estaban se fueron a READY
     list_clean(cola_susp_ready);
-
     pthread_mutex_unlock(&mutex_susp_ready);
 }

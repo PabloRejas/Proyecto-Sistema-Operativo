@@ -368,3 +368,16 @@ t_proceso *sacar_de_susp_ready_por_pid(uint32_t pid) {
     pthread_mutex_unlock(&mutex_susp_ready);
     return encontrado;
 }
+//~~~~~~~~~~~~~~~~~~~~~+
+void registrar_socket_interrupciones(uint32_t id_cpu, int socket_interrupciones){
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    for(int indice = 0; indice < list_size(cpus_conectadas); indice ++){
+        t_cpu_info *cpu_info = list_get(cpus_conectadas, indice);
+        if(cpu_info->id_cpu == id_cpu){
+            cpu_info->socket_interrupcion = socket_interrupciones;
+            log_info(logger, "CPU %u: socket de interrupciones registrado", id_cpu);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+}
