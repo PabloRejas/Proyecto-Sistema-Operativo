@@ -13,6 +13,7 @@ static void manejador_sigint(int sig) {
         close(ms_config->socket_servidor);
 }
 
+
 int main(int argc, char* argv[]) {
     if (argc != 3) {
         fprintf(stderr, "Uso: %s [Archivo Config] [Tamaño]\n", argv[0]);
@@ -20,6 +21,7 @@ int main(int argc, char* argv[]) {
     }
 
     signal(SIGINT, manejador_sigint);
+    signal(SIGPIPE, SIG_IGN);
 
     t_memory_stick_config* memory_stick = inicializar_memory_stick(argv[1], argv[2]);
 
@@ -34,29 +36,29 @@ int main(int argc, char* argv[]) {
 
     log_info(logger, "## Conectado a Kernel Memory"); // log obligatorio
 
-    // Loop principal: atender CPUs (y KM si se conecta directamente)
+    // Loop principal: aceptar CPUs
     while (ms_ejecutando) {
-        int socket_cliente = esperar_cliente(memory_stick->socket_servidor);
+        int socket_cpu = esperar_cliente(memory_stick->socket_servidor);
 
-        if (socket_cliente == -1) {
+        if (socket_cpu == -1) {
             if (!ms_ejecutando) break;
             continue;
         }
 
         int* copia = malloc(sizeof(int));
-        *copia = socket_cliente;
+        *copia = socket_cpu;
 
-        pthread_t thread;
-        if (pthread_create(&thread, NULL, thread_atender_cliente_ms, copia) != 0) {
+        pthread_t hilo_cpu;
+        if (pthread_create(&hilo_cpu, NULL, thread_atender_cpu, copia) != 0) {
             log_error(logger, "Error al crear thread para cliente");
-            close(socket_cliente);
+            close(socket_cpu);
             free(copia);
             continue;
         }
-        pthread_detach(thread);
+        pthread_detach(hilo_cpu);
     }
-
-    // Limpieza
+        
+    //limpieza y cierre
     log_info(logger, "Cerrando Memory Stick...");
     free(memory_stick->memoria);
     free(memory_stick->puerto_escucha);

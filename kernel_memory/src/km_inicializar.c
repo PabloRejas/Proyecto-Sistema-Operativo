@@ -24,6 +24,10 @@ void inicializar_kernel_memory(int argc, char **argv) {
 
 
 void inicializar_kernel_memory(void) {
+    // se ignora SIGPIPE para que cuando un socket se cierre mientras
+    // otro hilo escribe en el, no mate el proceso sino que
+    // recibir_paquete/enviar_paquete simplemente retorne error.
+    signal(SIGPIPE, SIG_IGN);
     config = config_create("configs/kernel_memory.config");
     iniciar_logger("kernel_memory.log", "KMem", config);
     
