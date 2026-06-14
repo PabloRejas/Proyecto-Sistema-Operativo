@@ -357,7 +357,25 @@ while(1){
         
             free(path_archivo);
             break;
-        } 
+        }
+        case PEDIDO_DESALOJO_INTERRUPCION: {
+            /* marcos(14/6):
+             *
+             * Check Interrupt
+             *
+             * En este momento, se deberá chequear si el Kernel Scheduler nos
+             * envió una interrupción al PID que se está ejecutando. En caso
+             * afirmativo, se actualiza el contexto de ejecución en el Kernel
+             * Memory y se le devuelve el PID al Kernel Scheduler con el motivo
+             * de la interrupción. Caso contrario, se descarta la interrupción.
+             */
+            Paquete paquete;
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            op_code tipo = buffer_leer_uint32(&paquete.payload);
+            liberar_paquete(&paquete);
+            log_warning(logger, "TODO: PEDIDO_DESALOJO_INTERRUPCION recibido de CPU (pid=%u, tipo=%i)", pid, tipo);
+            break;
+        }
 
         default:
             log_warning(logger, " Operacion %d no manejada", paquete.operacion);

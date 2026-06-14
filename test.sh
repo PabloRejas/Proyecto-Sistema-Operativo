@@ -74,6 +74,7 @@ ejecutar kernel_scheduler ../scripts/proceso_inicial.txt
 sleep 0.5
 
 ejecutar memory_stick 1024
+ejecutar memory_stick 1024
 sleep 0.5
 
 # Ejecutar la cantidad de CPUs que se pidió

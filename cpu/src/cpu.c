@@ -32,6 +32,13 @@ void crear_conexiones() {
     cpu.socket_kernel_scheduler =
         conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
 
+    handshake.operacion = HANDSHAKE_CPU_INTERRUPCIONES;
+    cpu.socket_interrupciones =
+        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
+
+    log_debug(logger, "KS conectado");
+
+    handshake.operacion = HANDSHAKE_CPU;
     cpu.socket_kernel_memory = nueva_conexion(&handshake, cpu.config, "KERNEL_MEMORY");
     liberar_paquete(&handshake);
 
@@ -44,19 +51,22 @@ void crear_conexiones() {
     mmu.segment_max_size = buffer_leer_uint32(&respuesta_km.payload);
     liberar_paquete(&respuesta_km);
 
-    log_debug(logger, "segment_max_size = %u", mmu.segment_max_size);
+    log_debug(logger, "KM conectado - segment_max_size = %u", mmu.segment_max_size);
 
 
     // KS recibe 2 handshake. El primero siempre es un HANDSHAKE_CPU y el
     // segundo es un HANDSHAKE_CPU_INTERRUPCIONES
-    interrupciones_init(&cpu);
+    interrupciones_init();
 }
 
 
 uint32_t recibir_pid() {
     log_debug(logger, "Pidiéndole el PID a KS");
     Paquete paquete;
-    esperar_paquete(&paquete, DEVOLVER_PID, cpu.socket_kernel_scheduler);
+    if (!esperar_paquete(&paquete, DEVOLVER_PID, cpu.socket_kernel_scheduler)) {
+        log_error(logger, "Conexión con KS cerrada");
+        exit(EXIT_FAILURE);
+    }
     uint32_t pid = buffer_leer_uint32(&paquete.payload);
     liberar_paquete(&paquete);
     log_debug(logger, "PID recibido: %u", cpu.pid);
@@ -74,7 +84,10 @@ void solicitar_contexto() {
     liberar_paquete(&paquete);
 
     // ...y esperar la respuesta
-    esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_memory);
+    if (!esperar_paquete(&paquete, ENVIAR_CONTEXTO, cpu.socket_kernel_memory)) {
+        log_error(logger, "Conexión con KM cerrada");
+        exit(EXIT_FAILURE);
+    }
 
     // Deserializar el contexto de ejecución
     buffer_leer_registros(&paquete.payload, &cpu.registros);
@@ -162,10 +175,17 @@ void cpu_check_interrupt() {
     log_debug(logger, "Info interrupción: pid=%u, tipo=%i", i->pid, i->tipo);
 
     enviar_contexto();
-    //paq.operacion = INTERRUPT;
-    //buffer_agregar_uint32(&paq.payload, cpu.pid);
-    //enviar_paquete(cpu.socket_kernel_scheduler, &paq);
-    //liberar_paquete(&paq);
+
+    // El proceso debe bloquearse...
+    Paquete paq = { PEDIDO_DESALOJO_INTERRUPCION };
+    buffer_agregar_uint32(&paq.payload, cpu.pid);
+    buffer_agregar_uint32(&paq.payload, i->tipo);
+    enviar_paquete(cpu.socket_interrupciones, &paq);
+    liberar_paquete(&paq);
+
+    // ...por eso ahora hay que pedirle a KS un proceso de la cola READY
+    cpu.pid = recibir_pid();
+    solicitar_contexto();
 }
 
 void enviar_contexto() {

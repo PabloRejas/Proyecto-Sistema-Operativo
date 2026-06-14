@@ -80,11 +80,8 @@ typedef enum{
     SUSPENDER_PROCESO, //lucas(6/6): KS-->KM: pasa los segmentos del proceso a SWAP
     DESUSPENDER_PROCESO, //lucas(6/6): KS-->KM: restaura los segmentos desde SWAP
 
-    // Marcos: tal vez??
-    // ¿Cuáles son las interrupciones?
-    //CHECK_INTERRUPT,
-    //RTA_CHECK_INTERRUPT,
-    //INTERRUPT,
+    PEDIDO_DESALOJO_INTERRUPCION, // marcos(14/6): cuando CPU procesa una interrupción,
+                                  // le devuelve a KS el PID con el motivo de la interrupción
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
@@ -139,7 +136,7 @@ bool enviar_paquete(int socket, const Paquete *paquete);
 bool recibir_paquete(int socket, Paquete *paquete);
 
 // Espera a recibir un paquete con cierto op_code y descarta todos los demás.
-void esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket);
+bool esperar_paquete(Paquete *resultado, op_code operacion_esperada, int socket);
 
 
 /* Realiza el handshake inicial con el módulo indicado. Retorna el socket.

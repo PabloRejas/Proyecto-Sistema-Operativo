@@ -201,17 +201,17 @@ bool enviar_buffer(int socket, const Buffer *buffer) {
 
 bool recibir_buffer(int socket, Buffer *buffer) {
 
+    buffer->stream = NULL;
+
     // No sé el tamaño del stream, voy a pedirlo primero
     bool ok = recibir_bytes(socket, &buffer->size, sizeof(buffer->size));
     if (!ok)
         return false;
 
     buffer->offset = 0;
-    if (buffer->size == 0) {
+    if (buffer->size == 0)
         // No queremos bloquear a recv
-        buffer->stream = NULL;
         return true;
-    }
 
     // Ahora sí sé el tamaño y puedo crear el buffer
     buffer->stream = malloc(buffer->size);
@@ -262,17 +262,22 @@ bool recibir_paquete(int socket, Paquete *paquete) {
     }
 
     ok = recibir_buffer(socket, &paquete->payload);
-    if (!ok)
+    if (!ok) {
+        destruir_buffer(&paquete->payload);
         return false;
+    }
 
     return true;
 }
 
-void esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
+bool esperar_paquete(Paquete *paquete, op_code operacion_esperada, int socket) {
     while(1) {
-        recibir_paquete(socket, paquete);
+        if (!recibir_paquete(socket, paquete)) {
+            crear_paquete(paquete, CLIENTE_DESCONECTADO);
+            return false;
+        }
         if (paquete->operacion == operacion_esperada)
-            break;
+            return true;
         // Si uso realloc() en recibir_buffer() me puedo ahorrar esta call :o (meh)
         liberar_paquete(paquete);
 
