@@ -40,6 +40,7 @@ static void solicitar_creacion_proceso_a_memoria(uint32_t pid, const char *path)
     crear_paquete(&paquete_crear, CREAR_PROCESO);
     buffer_agregar_uint32(&paquete_crear.payload, pid);
     buffer_agregar_string(&paquete_crear.payload, path);
+    // Marcos: enviar_a_kernel_memory(&paquete_crear); (???)
     enviar_paquete(socket_kernel_memory, &paquete_crear);
     liberar_paquete(&paquete_crear);
 }

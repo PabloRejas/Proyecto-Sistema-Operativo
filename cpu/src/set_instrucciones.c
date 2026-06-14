@@ -141,8 +141,8 @@ void instruccion_copy_mem(char **operandos) { }
 
 /* ~~~~~~~~~~~~~~~~~~~~ SYSCALLS ~~~~~~~~~~~~~~~~~~~~ */
 
-/*lucas(4/6):te toque las syscalls de aca,  estabas haciendo "Paquete paq = { .operacion = X };" 
-y el payload quedaba en NULL,entonces cuando hacias buffer_agregar_uint32 no se agregaba nada 
+/*lucas(4/6):te toque las syscalls de aca,  estabas haciendo "Paquete paq = { .operacion = X };"
+y el payload quedaba en NULL,entonces cuando hacias buffer_agregar_uint32 no se agregaba nada
 y enviar_paquete mandaba nada xd
 te lo cambie a "crear_paquete(&paq, X);" q por dentro inicializa bien el buffer
 lo cache probando los SYSCALL_MEM_ALLOC/FREE en KS, estaba re trabado pensando q era el codigo de KS y al final era esto
@@ -159,12 +159,15 @@ static void operacion_mutex(const op_code operacion, const char *nombre_mutex) {
 }
 void syscall_mutex_create(char **operandos) {
     operacion_mutex(SYSCALL_MUTEX_CREATE, operandos[0]);
+    cpu.syscall_ejecutada = true;
 }
 void syscall_mutex_lock(char **operandos) {
     operacion_mutex(SYSCALL_MUTEX_LOCK, operandos[0]);
+    cpu.syscall_ejecutada = true;
 }
 void syscall_mutex_unlock(char **operandos) {
     operacion_mutex(SYSCALL_MUTEX_UNLOCK, operandos[0]);
+    cpu.syscall_ejecutada = true;
 }
 
 void syscall_mem_alloc(char **operandos) {
@@ -179,6 +182,7 @@ void syscall_mem_alloc(char **operandos) {
     buffer_agregar_uint32(&paq.payload, tamanio);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);
     liberar_paquete(&paq);
+    cpu.syscall_ejecutada = true;
 }
 void syscall_mem_free(char **operandos) {
     uint32_t id_segmento = strtoull(operandos[0], NULL, 10);
@@ -189,6 +193,7 @@ void syscall_mem_free(char **operandos) {
     buffer_agregar_uint32(&paq.payload, id_segmento);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);
     liberar_paquete(&paq);
+    cpu.syscall_ejecutada = true;
 }
 
 static void pedir_io(const char *dispositivo, uint32_t argumento) {
@@ -204,18 +209,21 @@ static void pedir_io(const char *dispositivo, uint32_t argumento) {
 void syscall_sleep(char **operandos) {
     uint32_t tiempo = strtoull(operandos[0], NULL, 10);
     pedir_io("SLEEP", tiempo);
+    cpu.syscall_ejecutada = true;
 }
 void syscall_stdin(char **operandos) {
     uint32_t direccion = strtoull(operandos[0], NULL, 10);
     uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
     (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
     pedir_io("STDIN", direccion); // y el tamaño?? xd
+    cpu.syscall_ejecutada = true;
 }
 void syscall_stdout(char **operandos) {
     uint32_t direccion = strtoull(operandos[0], NULL, 10);
     uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
     (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
     pedir_io("STDOUT", direccion); // y el tamaño?? xd
+    cpu.syscall_ejecutada = true;
 }
 
 void syscall_init_proc(char **operandos) {
@@ -230,6 +238,7 @@ void syscall_init_proc(char **operandos) {
     buffer_agregar_uint32(&paq.payload, prioridad);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);
     liberar_paquete(&paq);
+    cpu.syscall_ejecutada = true;
 }
 
 void syscall_exit(char **operandos) {
@@ -239,6 +248,7 @@ void syscall_exit(char **operandos) {
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);
     liberar_paquete(&paq);
+    cpu.syscall_ejecutada = true;
 }
 
 /* No usé diccionario porque esto es constante en todo el programa. Nunca van a
