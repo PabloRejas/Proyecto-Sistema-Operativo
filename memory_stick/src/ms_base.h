@@ -11,16 +11,15 @@ extern t_config *config;
 
 
 
-//DECLARACION/FIRMA DE FUNCIONES
-void enviar_tamanio_memory_stick(int puerto_escucha, uint32_t tamanio);
+void operacion_escribir(int socket, Paquete* paquete);
 
-// No implementada del todo
-void operacion_escribir(int socket, Paquete *paquete);
+void operacion_leer(int socket, Paquete* paquete);
 
-// No implementada del todo
-void operacion_leer(int socket, Paquete *paquete);
+void atender_kernel_memory(int socket_km);
+void atender_cpu(int socket_cpu);
 
-
+void* thread_atender_cpu(void* arg);   
+void* thread_atender_km(void* arg);    
 // queda mas ordenado como la estructura que nos dio lucas en el kernel memory con un base_h y base_c
 
 //#include "/utils/src/utils/conexion.h"

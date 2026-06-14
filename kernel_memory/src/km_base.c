@@ -9,6 +9,7 @@ uint32_t memoria_total;
 Paquete paquete;
 pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_bitmap_swap = PTHREAD_MUTEX_INITIALIZER;
 
 uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
@@ -55,8 +56,8 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     size_t len = 0; //si el segundo parametro es 0, getline asigna memoria y actualiza el valor con el tamaño asignado
     //en vez de usar getline se podia con fgets, pero el buffer debia asignarle un limite a leer por linea, abierto a sugerencias
     while (getline(&linea, &len, file) != -1)  {
-        string_trim_right(&linea); //remueve los espacios en blanco al final de la linea, incuyendo el /n que indica el fin de una instruccion
         char* instruccion = string_duplicate(linea); //la instruccion leida se guarda en instruccion 
+        string_trim_right(&instruccion); //remueve los espacios en blanco al final de la linea, incuyendo el \n que indica el fin de una instruccion
         list_add(proceso->instrucciones, instruccion); //se añade la instruccion en la lista de instrucciones del proceso 
     }
     //libero memoria 
@@ -72,7 +73,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
     pthread_mutex_unlock(&mutex_procesos);
     free(key);
     // Loggear la creacion del proceso y la cantidad de instrucciones leidas
-    log_info(logger, "Proceso %d creado con %d instrucciones", pid, list_size(proceso->instrucciones));
+    log_info(logger, "## PID: %u - Proceso Creado", pid);
 
     return proceso;
 }
@@ -96,7 +97,7 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
         return NULL;
     }
     char* instruccion = list_get(proceso->instrucciones, pc);
-    log_info(logger, "PID %d - PC %d → %s", pid, pc, instruccion);
+    log_info(logger, "## PID: %u - Obtener instrucción: %u - Instrucción: %s", pid, pc, instruccion);
 
     return instruccion;
 }
@@ -189,7 +190,9 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     consolidar_huecos();
     pthread_mutex_unlock(&mutex_memoria);
    
-    log_info(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
+    log_info(logger, "## Memory Stick de %u bytes Conectada", tamanio);
+    
+    log_debug(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
 }
 
 
@@ -535,7 +538,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
 
 
-
+//actualizo el contexto de ejecucion del proceso con los registros recibidos en el buffer del paquete, buscando el proceso por su PID recibido en el buffer del paquete
 void actualizar_contexto(Paquete* paquete){
     //leo el PID del buffer
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
@@ -570,9 +573,9 @@ uint32_t memoria_total_libre() {
     return total;
 }
 
-//-----------------SWAP Y MANEJO DE MEMORIA VIRTUA------------/////
+//-----------------SWAP Y MANEJO DE MEMORIA VIRTUAL------------/////
 
-
+// Suspende un proceso, desasignando sus segmentos de memoria física y guardando su contenido en SWAP
 void suspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
@@ -604,7 +607,7 @@ void suspender_proceso(uint32_t pid){
 
     log_info(logger,"## Proceso %u suspendido", pid);
 }
-
+// Desasigna el segmento de memoria física, lo marca como en SWAP y le asigna bloques libres de swap para almacenar su contenido
 void suspender_segmento(t_segmento* segmento)
 {
     segmento->bloques_swap = list_create();
@@ -677,7 +680,7 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uin
     recibir_ok_swap();
 }
 
-
+// Desuspende un proceso, restaurando sus segmentos desde el SWAP
 void desuspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
@@ -704,7 +707,7 @@ void desuspender_proceso(uint32_t pid){
 
     log_info(logger,"## Proceso %u restaurado",pid);
 }
-
+// busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
 void restaurar_segmento(t_segmento* segmento)
 {
     if(!asignar_segmento_fisico(segmento)){
@@ -729,7 +732,7 @@ void restaurar_segmento(t_segmento* segmento)
     segmento->bloques_swap = NULL;
     segmento->en_swap = false;
 }
-
+// Copia cantidad_bytes bytes del bloque bloque_libre de SWAP y escribe en memoria física a partir de la direccion_logica.
 void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
 {
     Paquete paquete;
@@ -763,38 +766,47 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     free(datos);
 }
 
-bool obtener_bloque_swap_libre(uint32_t* numero_bloque)
-{
+// busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
+bool obtener_bloque_swap_libre(uint32_t* numero_bloque) {
+
+    pthread_mutex_lock(&mutex_bitmap_swap);
+
     uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
 
-    for(uint32_t i = 0; i < cantidad_bloques; i++)
-    {
-        if(!bitarray_test_bit(bitmap_swap, i))
-        {
+    for (uint32_t i = 0; i < cantidad_bloques; i++) {
+        if (!bitarray_test_bit(bitmap_swap, i)) {
+
             bitarray_set_bit(bitmap_swap, i);
 
             *numero_bloque = i;
+
+            pthread_mutex_unlock(&mutex_bitmap_swap);
             return true;
         }
     }
-
+    pthread_mutex_unlock(&mutex_bitmap_swap);
     return false;
 }
 
-void liberar_bloque_swap(uint32_t numero_bloque){
+// marco el bloque de swap como libre en el bitmap de swap, indicando que ya no esta ocupado y puede ser reutilizado
+void liberar_bloque_swap(uint32_t numero_bloque) {
+    pthread_mutex_lock(&mutex_bitmap_swap);
 
-    bitarray_clean_bit(bitmap_swap,numero_bloque);
+    bitarray_clean_bit(bitmap_swap, numero_bloque);
 
+    pthread_mutex_unlock(&mutex_bitmap_swap);
 }
 
+// busco un hueco de memoria física disponible para asignar el segmento, si encuentro uno lo asigno al segmento y actualizo el hueco, sino retorno false indicando que no hay espacio para asignar el segmento
 bool asignar_segmento_fisico(t_segmento* segmento)
 {
+    pthread_mutex_lock(&mutex_memoria);
     t_hueco_de_memoria* hueco = buscar_hueco(segmento->limite);
 
     if(hueco == NULL)
     {
         log_error(logger,"No hay espacio para restaurar segmento %u",segmento->id_segmento);
-
+        pthread_mutex_unlock(&mutex_memoria);
         return false;
     }
 
@@ -808,9 +820,11 @@ bool asignar_segmento_fisico(t_segmento* segmento)
         hueco->tamanio -= segmento->limite;
     }
 
+    pthread_mutex_unlock(&mutex_memoria);
     return true;
 }
 
+// libero el espacio de memoria física ocupado por el segmento, creando un nuevo hueco con la base y tamaño del segmento liberado, y luego consolidando los huecos para unir los contiguos
 void liberar_segmento_fisico(t_segmento* segmento)
 {
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
@@ -838,7 +852,7 @@ void recibir_ok_swap(void)
 
     destruir_buffer(&respuesta.payload);
 }
-
+// busco un hueco de memoria disponible para asignar el segmento, dependiendo del algoritmo de asignacion configurado (BEST FIT /WORST FIT), y retorno el hueco encontrado o NULL si no se encuentra ninguno
 t_hueco_de_memoria* buscar_hueco(uint32_t tamanio){
     if(strcmp(algoritmo_asignacion, "BEST") == 0)
         return buscar_best_fit(tamanio);
@@ -854,6 +868,7 @@ void eliminar_hueco(t_hueco_de_memoria* hueco)
     list_remove_element(t_hueco_de_memorias, hueco);
     free(hueco);
 }
+
 // ESCRITURA DE DATOS EN MEMORIA
 
 bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_escribir, uint32_t tamanio) {
@@ -1045,12 +1060,57 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
     return buffer_resultado;
 }
 
-
 ///////////////////////LIBERACION DE MEMORIA/////////////////////
 
 //libera la memoria de una instruccion pasada por parametro
 void liberar_instruccion(void* instruccion){
     free(instruccion);
+}
+
+void finalizar_proceso(uint32_t pid) {
+    char* key = string_itoa(pid);
+
+    pthread_mutex_lock(&mutex_procesos);
+    t_proceso* proceso = dictionary_remove(procesos, key); // remove saca del diccionario y retorna el valor
+    pthread_mutex_unlock(&mutex_procesos);
+    free(key);
+
+    if (proceso == NULL) {
+        log_error(logger, "PID %u no encontrado para finalizar", pid);
+        return;
+    }
+
+    // Liberar huecos de segmentos que esten en memoria fisica
+    t_list* tabla = proceso->contexto_de_ejecucion->tabla_segmentos;
+    for (int i = 0; i < list_size(tabla); i++) {
+        t_segmento* seg = list_get(tabla, i);
+        if (!seg->en_swap) {
+            t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
+            hueco->base    = seg->base;
+            hueco->tamanio = seg->limite;
+            pthread_mutex_lock(&mutex_memoria);
+            list_add(t_hueco_de_memorias, hueco);
+            consolidar_huecos();
+            pthread_mutex_unlock(&mutex_memoria);
+        }
+        // Si esta en swap, liberar los bloques del bitmap
+        if (seg->en_swap && seg->bloques_swap != NULL) {
+            for (int j = 0; j < list_size(seg->bloques_swap); j++) {
+                t_bloque_swap* bloque = list_get(seg->bloques_swap, j);
+                liberar_bloque_swap(bloque->numero_bloque);
+            }
+            list_destroy_and_destroy_elements(seg->bloques_swap, free);
+        }
+        free(seg);
+    }
+    list_destroy(tabla);
+
+    free(proceso->path_instrucciones);
+    list_destroy_and_destroy_elements(proceso->instrucciones, liberar_instruccion);
+    free(proceso->contexto_de_ejecucion);
+    free(proceso);
+
+    log_info(logger, "## PID: %u - Proceso Finalizado", pid);
 }
 
 //libera toda la memoria ocupada por un proceso
@@ -1104,7 +1164,7 @@ void destruir_memory_stick(void* stick) {
 }
 
 /**
- * Copoa Bytes directamente de una direccion fisica global a otra
+ * Copia Bytes directamente de una direccion fisica global a otra
  */
 static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_global, uint32_t tamanio){
     if( origen_global == destino_global || tamanio == 0) return;
@@ -1294,8 +1354,44 @@ void realizar_compactacion(void) {
 }
 
 
+void desregistrar_memory_stick(int socket_descriptor) {
+    pthread_mutex_lock(&mutex_memoria);
 
+    t_memory_stick* stick_a_remover = NULL;
+    int index = -1;
 
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        if (stick->socket == socket_descriptor) {
+            stick_a_remover = stick;
+            index = i;
+            break;
+        }
+    }
+
+    if (stick_a_remover == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        return;
+    }
+
+    memoria_total -= stick_a_remover->tamanio;
+    list_remove(memory_sticks, index);
+
+    // Recalcular bases de todos los sticks restantes
+    uint32_t base_acumulada = 0;
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        stick->base_global = base_acumulada;
+        base_acumulada += stick->tamanio;
+    }
+
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_error(logger, "## Memory Stick desconectado - Base: %u Tamanio: %u",
+              stick_a_remover->base_global, stick_a_remover->tamanio);
+
+    destruir_memory_stick(stick_a_remover);
+}
 
 // Al recibir Ctrl+C, cerramos el socket servidor.
 // Esto hace que accept() falle inmediatamente con un error,
@@ -1304,7 +1400,34 @@ void realizar_compactacion(void) {
 // en signal handlers segun POSIX.
 static void manejador_sigint(int sig) {
     km_ejecutando = 0;
-    close(socket_servidor); // desbloquea el accept() inmediatamente
+
+    /*// Primero avisar a todos los MS
+    // No tomamos mutex en signal handler pero en este punto
+    // es seguro porque vamos a cerrar todo
+    if (memory_sticks != NULL) {
+        for (int i = 0; i < list_size(memory_sticks); i++) {
+            t_memory_stick* stick = list_get(memory_sticks, i);
+            if (stick->socket != -1) {
+                Paquete aviso;
+                aviso.operacion = BSOD;
+                crear_buffer(&aviso.payload);
+                enviar_paquete(stick->socket, &aviso);
+                destruir_buffer(&aviso.payload);
+            }
+        }
+    }
+    
+    // Avisar al Swap
+    if (socket_swap != -1) {
+        Paquete aviso;
+        aviso.operacion = BSOD;
+        crear_buffer(&aviso.payload);
+        enviar_paquete(socket_swap, &aviso);
+        destruir_buffer(&aviso.payload);
+    }
+    */
+    // Cerrar el servidor al final para desbloquear el accept()
+    close(socket_servidor);
 }
 
 
@@ -1312,6 +1435,7 @@ static void manejador_sigint(int sig) {
 // Se llama una sola vez al inicio del main, antes del loop.
 volatile sig_atomic_t* inicializar_señales(void) {
     signal(SIGINT, manejador_sigint);
+    signal(SIGPIPE, SIG_IGN); // evita crash si un socket se cierra mientras escribimos
     return &km_ejecutando;
 }
 

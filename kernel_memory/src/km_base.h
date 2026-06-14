@@ -18,6 +18,7 @@ extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria dis
 extern uint32_t memoria_total; // el tamaño total de la memoria disponible, que se obtiene sumando el tamaño de todos los Memory Stick conectados al Kernel Memory
 extern pthread_mutex_t mutex_procesos;
 extern pthread_mutex_t mutex_memoria; // cubre tanto huecos como sticks (siempre se tocan juntos)
+extern pthread_mutex_t mutex_bitmap_swap; 
 extern uint32_t tamanio_bloque; //del swap
 extern uint32_t tamanio_swap_total;
 //estructuras del Kernel Memory 
@@ -184,7 +185,9 @@ t_hueco_de_memoria* buscar_hueco(uint32_t tamanio);
 
 void eliminar_hueco(t_hueco_de_memoria* hueco);
 
+void finalizar_proceso(uint32_t pid) ;
 
+void desregistrar_memory_stick(int socket_descriptor);
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 
 //Liberacion de memoria de un proceso
@@ -194,6 +197,7 @@ void liberar_procesos();
 //liberacion de memoria de un memory_stick
 void destruir_memory_stick(void* memory_stick);
 
+void avisar_bsod_a_modulos(void);
 //void mock_crear_proceso(uint32_t pid, char* path);
 
 #endif

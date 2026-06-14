@@ -8,17 +8,16 @@ void mock_crear_proceso(uint32_t pid, char* path);
 
 int main(int argc, char *argv[]) {
 
-   
+   // Registra Ctrl+C para salir y liberar la memoria. Retorna puntero a la flag de control del loop.
+    volatile sig_atomic_t* ejecutando = inicializar_señales();
+
     inicializar_kernel_memory();
     inicializar_estructuras();
 
-    // Registra Ctrl+C para salir y liberar la memoria. Retorna puntero a la flag de control del loop.
-    volatile sig_atomic_t* ejecutando = inicializar_señales();
-
-    mock_crear_proceso(1,"./src/proceso_inicial");
+   
 
     //valdrà 1 cuando el programa se ejecute, y se pondrà a 0 cuando se reciba la señal de Ctrl+C. En ese momento el while no iterarà mas y se procederà a liberar la memoria.
-    while (*ejecutando) {
+    while (*ejecutando) {       
     int socket_cliente = esperar_cliente(socket_servidor);
     
         // Si el socket_cliente es -1, puede ser por un error o porque se recibió SIGINT y se cerró el socket servidor para desbloquear el accept(). En ese caso, verificamos la flag de ejecución para decidir si salimos del loop o seguimos esperando clientes.
@@ -41,12 +40,14 @@ int main(int argc, char *argv[]) {
         }
         pthread_detach(thread);
     }
-
+    
+    
     //se libera memoria
     log_info(logger, "Cerrando Kernel Memory...");
     liberar_procesos();
     list_destroy_and_destroy_elements(memory_sticks, destruir_memory_stick);
     list_destroy_and_destroy_elements(t_hueco_de_memorias, free);
+    if (bitmap_swap != NULL) bitarray_destroy(bitmap_swap);
     log_destroy(logger);
     config_destroy(config);
     

@@ -9,4 +9,9 @@ void* thread_atender_cliente(void *arg);
 
 void iniciar_servidor_kernel_scheduler(void);
 
+//lucas(13/6): hilo q escucha lo q nos manda el KM (antes NADIE leia ese socket xd)
+void *atender_kernel_memory(void *sin_uso);
+//lucas(13/6): voy a meter mutex porq enviar_paquete son 3 send()
+bool enviar_a_kernel_memory(Paquete *paquete);
+
 #endif

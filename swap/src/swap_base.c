@@ -71,10 +71,14 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
     {
         Paquete paquete;
 
-        recibir_paquete(
-            socket_kernel_memory,
-            &paquete
-        );
+         if (!recibir_paquete(socket_kernel_memory, &paquete)) {
+            // KM se desconecto, cerrar swap
+            log_error(logger, "## KM desconectado — cerrando Swap");
+            fclose(archivo_swap);
+            log_destroy(logger);
+            config_destroy(config);
+            exit(0);
+        }
 
         switch(paquete.operacion)
         {
@@ -128,10 +132,18 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
                 break;
             }
+        case BSOD:
+                log_error(logger, "## BSOD recibido — cerrando Swap");
+                destruir_buffer(&paquete.payload);
+                fclose(archivo_swap);
+                log_destroy(logger);
+                config_destroy(config);
+                exit(0);
 
             default:
 
                 log_warning(logger,"Operacion desconocida: %d",paquete.operacion);
+                destruir_buffer(&paquete.payload);
                 break;
         }
 

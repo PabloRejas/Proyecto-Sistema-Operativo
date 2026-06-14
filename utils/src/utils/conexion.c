@@ -306,12 +306,15 @@ int conectar_modulo(op_code tipo_handshake, t_config *config, const char *nombre
     int socket = conectar_modulo_con_paquete(&paquete, config, nombre_modulo);
     return socket;
 }
-int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *config, const char *nombre_modulo) {
-
+int nueva_conexion(const Paquete *paq_handshake, t_config *config, const char *nombre_modulo) {
     const char *ip, *puerto;
     obtener_ip_y_puerto(config, nombre_modulo, &ip, &puerto);
     int socket = crear_conexion(ip, puerto);
     enviar_paquete(socket, paq_handshake);
+    return socket;
+}
+int conectar_modulo_con_paquete(const Paquete *paq_handshake, t_config *config, const char *nombre_modulo) {
+    int socket = nueva_conexion(paq_handshake, config, nombre_modulo);
 
     Paquete respuesta;
     recibir_paquete(socket, &respuesta);

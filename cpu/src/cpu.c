@@ -1,6 +1,7 @@
 #include "cpu.h"
 #include "set_instrucciones.h"
 #include "cola_interrupciones.h"
+#include "mmu.h"
 
 CPU cpu = {};
 
@@ -31,10 +32,20 @@ void crear_conexiones() {
     cpu.socket_kernel_scheduler =
         conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_SCHEDULER");
 
-    cpu.socket_kernel_memory =
-        conectar_modulo_con_paquete(&handshake, cpu.config, "KERNEL_MEMORY");
-
+    cpu.socket_kernel_memory = nueva_conexion(&handshake, cpu.config, "KERNEL_MEMORY");
     liberar_paquete(&handshake);
+
+    Paquete respuesta_km;
+    recibir_paquete(cpu.socket_kernel_memory, &respuesta_km);
+    if (respuesta_km.operacion != HANDSHAKE_OK) {
+        log_error(logger, "El handshake con Kernel Memory falló");
+        abort();
+    }
+    mmu.segment_max_size = buffer_leer_uint32(&respuesta_km.payload);
+    liberar_paquete(&respuesta_km);
+
+    log_debug(logger, "segment_max_size = %u", mmu.segment_max_size);
+
 
     // KS recibe 2 handshake. El primero siempre es un HANDSHAKE_CPU y el
     // segundo es un HANDSHAKE_CPU_INTERRUPCIONES
@@ -43,16 +54,18 @@ void crear_conexiones() {
 
 
 uint32_t recibir_pid() {
+    log_debug(logger, "Pidiéndole el PID a KS");
     Paquete paquete;
     esperar_paquete(&paquete, DEVOLVER_PID, cpu.socket_kernel_scheduler);
     uint32_t pid = buffer_leer_uint32(&paquete.payload);
     liberar_paquete(&paquete);
+    log_debug(logger, "PID recibido: %u", cpu.pid);
     return pid;
 }
 
 void solicitar_contexto() {
+    log_debug(logger, "Solicitando contexto a KM");
     Paquete paquete;
-    log_trace(logger, "Solicitando contexto...");
 
     // Solicitar el contexto asociado al PID...
     crear_paquete(&paquete, SOLICITAR_CONTEXTO);
@@ -66,7 +79,9 @@ void solicitar_contexto() {
     // Deserializar el contexto de ejecución
     buffer_leer_registros(&paquete.payload, &cpu.registros);
     liberar_paquete(&paquete);
-    log_trace(logger, "Contexto recibido");
+    char *str_registros = registros_a_string(&cpu.registros);
+    log_debug(logger, "Contexto recibido: %s", str_registros);
+    free(str_registros);
 }
 
 char *cpu_fetch() {
@@ -138,8 +153,13 @@ void cpu_check_interrupt() {
     // ~~~~~~~~~~ WIP ~~~~~~~~~~ //
 
     Interrupcion *i = buscar_interrupcion(cpu.pid);
-    if (i == NULL)
+    if (i == NULL) {
+        log_debug(logger, "No hay interrupciones para pid=%u", cpu.pid);
         return;
+    }
+
+    log_info(logger, "## Interrupción recibida");
+    log_debug(logger, "Info interrupción: pid=%u, tipo=%i", i->pid, i->tipo);
 
     enviar_contexto();
     //paq.operacion = INTERRUPT;
@@ -149,9 +169,11 @@ void cpu_check_interrupt() {
 }
 
 void enviar_contexto() {
+    log_debug(logger, "Enviando contexto a KM");
     Paquete paquete = { .operacion = ENVIAR_CONTEXTO };
     buffer_agregar_uint32(&paquete.payload, cpu.pid);
     buffer_agregar_registros(&paquete.payload, &cpu.registros);
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);
+    log_debug(logger, "Contexto enviado");
 }

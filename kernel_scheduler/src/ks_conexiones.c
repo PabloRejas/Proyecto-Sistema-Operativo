@@ -9,6 +9,7 @@ static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proc
 static void avisar_km_destruir_proceso(uint32_t pid);
 static uint32_t proximo_pid = 1;
 static pthread_mutex_t mutex_proximo_pid = PTHREAD_MUTEX_INITIALIZER;
+static pthread_mutex_t mutex_envio_kernel_memory = PTHREAD_MUTEX_INITIALIZER;
 
 //~~~~~~~~~~~~~~~~ CONTADOR ATOMICO DE PIDS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(26/5): cada vez q un proceso ejecuta INIT_PROC necesito un PID nuevo y unico
@@ -31,8 +32,12 @@ int conectar_kernel_memory(void){
     enviar_handshake(socket_kernel_memory, HANDSHAKE_KS);
     op_code respuesta = recibir_handshake(socket_kernel_memory);
 
-    if (respuesta == HANDSHAKE_OK){
+    if(respuesta == HANDSHAKE_OK){
         log_info(logger, "## Conectado a Kernel Memory");
+        //lucas(12/6): apenas cierra el handshake levantamos el hilo lector, igual que hacemos con cada clioete del servidor
+        pthread_t hilo_lector_kernel_memory;
+        pthread_create(&hilo_lector_kernel_memory, NULL, atender_kernel_memory, NULL);
+        pthread_detach(hilo_lector_kernel_memory);
         return 0;}
 
     log_error(logger, "Handshake fallido con KMemory");
@@ -47,9 +52,9 @@ void iniciar_servidor_kernel_scheduler(void){
     log_info(logger, "Escuchando en puerto %s...", puerto_escucha);
 
     // loop infinito aceptando clientes
-    while (1){
+    while(1){
         int socket_cliente = esperar_cliente(socket_servidor);
-        if (socket_cliente == -1)
+        if(socket_cliente == -1)
             continue;
 
         int *socket_para_hilo = malloc(sizeof(int));
@@ -95,7 +100,7 @@ switch(handshake.operacion){
     }
     case HANDSHAKE_CPU_INTERRUPCIONES: {
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
-        // MARCOS: TODO (mirar la función crear_conexiones() en cpu/src/cpu.c)
+        registrar_socket_interrupciones(id_cpu, socket_descriptor); //chau warning de id_cpu xd
         break;
     }
     case HANDSHAKE_IO: {
@@ -176,7 +181,7 @@ while(1){
             char *nombre_mutex = buffer_leer_string(&paquete.payload);
             (void)id_cpu; //lucas(26/5): a todos los que casteo a vacio "(void)etc..." es para que me deje de tirar warning por no usarla xd
 
-            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX_CREATE", pid);
 
             mutex_init(nombre_mutex);
             free(nombre_mutex);
@@ -188,7 +193,7 @@ while(1){
             char *nombre_mutex = buffer_leer_string(&paquete.payload);
             (void) pid; //el pid lo sacamos del proceso_en_exec, no del payload
 
-            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX_LOCK", pid);
 
             t_proceso *proceso = proceso_en_exec(id_cpu);
             if(!mutex_lock(nombre_mutex, proceso)){
@@ -211,15 +216,25 @@ while(1){
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             char *nombre_mutex = buffer_leer_string(&paquete.payload);
             (void)id_cpu; //UNLOCK no bloquea ni desaloja al q libera, solo despierta a otro
-
-            log_info(logger, "## (%u) - Solicito syscall: MUTEX", pid);
+            log_info(logger, "## (%u) - Solicito syscall: MUTEX_UNLOCK", pid);
 
             t_proceso *despertado = mutex_unlock(nombre_mutex, pid);
             if(despertado){
+                if(sacar_de_blocked_por_pid(despertado->pid) != NULL){
                 //lucas(26/5): habiia alguien esperando, el primero de la cola  FIFO recbe el mutex y vuelve a READY
                 cambiar_estado_proceso(despertado, ESTADO_READY);
                 agregar_a_ready(despertado);
                 evaluar_desalojo_por_prioridad(despertado);
+                } else{
+                    //lucas(13/6):no estaba en blocked --> el timer ya lo suspendio mientras esperaba el
+                    //mutex va a SUSP READY, NO a READY directo
+                    t_proceso *suspendido = sacar_de_susp_blocked_por_pid(despertado->pid);
+                    if(suspendido != NULL){
+                        cambiar_estado_proceso(suspendido, ESTADO_SUSP_READY);
+                        agregar_a_susp_ready(suspendido);
+                    }
+                }
+                
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);
@@ -235,14 +250,12 @@ while(1){
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
-            if (proceso == NULL) { //ando probando los logs en si
+            if(proceso == NULL){ //ando probando los logs en si
                 log_warning(logger, "SYSCALL_EXIT pero el proceso %u no esta en EXEC (probable doble syscall de la CPU)", pid);
                 break;
             }
             cambiar_estado_proceso(proceso, ESTADO_EXIT);
-
             log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCES", proceso->pid);
-
             avisar_km_destruir_proceso(pid);
             destruir_proceso(proceso);
             break;
@@ -267,7 +280,7 @@ while(1){
             buffer_agregar_uint32(&pedido.payload, pid);
             buffer_agregar_uint32(&pedido.payload, id_segmento);
             buffer_agregar_uint32(&pedido.payload, tamanio);
-            enviar_paquete(socket_kernel_memory, &pedido);
+            enviar_a_kernel_memory(&pedido);
             liberar_paquete(&pedido);
             break;
         }
@@ -284,7 +297,7 @@ while(1){
             crear_paquete(&pedido, ELIMINAR_SEGMENTO);
             buffer_agregar_uint32(&pedido.payload, pid);
             buffer_agregar_uint32(&pedido.payload, id_segmento);
-            enviar_paquete(socket_kernel_memory, &pedido);
+            enviar_a_kernel_memory(&pedido);
             liberar_paquete(&pedido);
             break;
         }
@@ -292,7 +305,7 @@ while(1){
         case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-            if (proceso != NULL) {
+            if(proceso != NULL){
             log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
             cambiar_estado_proceso(proceso, ESTADO_READY); //emite el log "Pasa del estado..."
             agregar_a_ready(proceso); //al final de la cola otra vez
@@ -339,54 +352,12 @@ while(1){
             crear_paquete(&paquete_crear_proceso, CREAR_PROCESO);
             buffer_agregar_uint32(&paquete_crear_proceso.payload, nuevo_pid);
             buffer_agregar_string(&paquete_crear_proceso.payload, path_archivo);
-            enviar_paquete(socket_kernel_memory, &paquete_crear_proceso);
+            enviar_a_kernel_memory(&paquete_crear_proceso);
             liberar_paquete(&paquete_crear_proceso);
         
             free(path_archivo);
             break;
-        } //lucas(6/6): KM me avisa q se cayo un MS y la memoria quedo corrupta, hay q matar TODO y cerrar el KS
-        case MEMORIA_CORRUPTA: {
-            log_warning(logger, "Memoria corrupta detectada -- iniciando BSOD"); //para el debugging
-
-            finalizar_todos_los_procesos_con("BSOD");
-            //el TP dice q el KS se cierra despues de BSOD,no q sigue ejecutando
-            log_info(logger, "Kernel Scheduler finalizando por BSOD");
-            exit(EXIT_FAILURE);
-        }
-        //lucas(27/5): KM me pide desalojar todas las CPUs antes de compactar
-        case PEDIDO_COMPACTACION: {
-
-            log_info(logger, "## Inicio de compactacion");
-            flag_planificacion_pausada = true; //lucas(27/5): para evitar el race condition, la idea es que avise al planificador q pause (no evnia mas PIDs hasta fin de compactacion)
-            desalojar_todas_las_cpus(); //lucas(27/5): recordatorio de mandar INTERRUPCION a cada CPU registrada en cpus_conectadas
-
-            //lucas(27/5): mi idea es que bloquea hasta q todas las CPUs hayan vuelto sus PIDs
-            //lo armo con un semaforo contador (sem_t), detalles en ks_planificador.c xd
-            esperar_que_se_desalojen_todas();
-
-            Paquete ok; //lucas(25/5): OK, KM ya puede compactar
-            crear_paquete(&ok, FIN_COMPACTACION);
-            enviar_paquete(socket_kernel_memory, &ok);
-            liberar_paquete(&ok);
-            break;
-        }
-             //lucas(6/6): KM me avisa q se libero memoria --> intentar des-suspender procesos en cola_susp_ready
-        case ESPACIO_LIBRE: {
-             uint32_t espacio_disponible = buffer_leer_uint32(&paquete.payload);
-             log_info(logger, "Recibido ESPACIO_LIBRE de KM (%u bytes disponibles), intentando des-suspender", espacio_disponible);
-             (void)espacio_disponible;   //por ahora no lo uso para decidir, lo logueo nomas
-             intentar_desuspender_procesos();
-            break;
-        }
-        case FIN_COMPACTACION: {
-            //lucas(27/5): KM termino de compactar, los procesos q habiamos desalojados vuelven a READY
-            log_info(logger, "## Fin de compactacion");
-
-            flag_planificacion_pausada = false;
-            //lucas(27/5): los procesos desalojados se ponen al principio de READY segun el TP
-            replanificar_procesos_desalojados();
-            break;
-        }
+        } 
 
         default:
             log_warning(logger, " Operacion %d no manejada", paquete.operacion);
@@ -394,7 +365,6 @@ while(1){
     liberar_paquete(&paquete);
 }
 }
-
 //.......................... funciones auxiliares ......................
 static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento){
     //lucas(26/5): tomamos el lock porq otra CPU puede estar agregando IOs en paralelo
@@ -426,6 +396,85 @@ static void avisar_km_destruir_proceso(uint32_t pid){
     Paquete paquete_fin;
     crear_paquete(&paquete_fin, FINALIZAR_PROCESO);
     buffer_agregar_uint32(&paquete_fin.payload, pid);
-    enviar_paquete(socket_kernel_memory, &paquete_fin);
+    enviar_a_kernel_memory(&paquete_fin);
     liberar_paquete(&paquete_fin);
+}
+/*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+lucas(13/6): contexto, despues del handshake nadie volvia a leer este socket, nosotros nos
+conectamos al KM (somos su cleinte), entonces atender_cliente jamas lo atendia
+todo lo que el KM nos mandaba moria sin leer xd*/
+
+//mismo patron q el atender_kernel_memory del swap de Pablo, hilo dedicado +switch propio
+
+/*lucas(13/6): viendo, enviar_paquete hace 3 send() separados (op + tamaño + payload), osea qie si
+dos hilos escriben al mismo socket a la vez se entrelazan os bytes y el KM lee fruta xd
+Por lo que decidi que TODOS los envios al KM pasan por aca (planificador, timers de suspension, syscalls, etc todos)*/
+bool enviar_a_kernel_memory(Paquete *paquete){
+    pthread_mutex_lock(&mutex_envio_kernel_memory);
+    bool se_pudo_enviar = enviar_paquete(socket_kernel_memory, paquete);
+    pthread_mutex_unlock(&mutex_envio_kernel_memory);
+    return se_pudo_enviar;
+}
+
+void *atender_kernel_memory(void *sin_uso){
+    while(1){
+        Paquete paquete;
+        if(!recibir_paquete(socket_kernel_memory, &paquete)){
+            log_error(logger, "Se perdio la conexion con Kernel Memory");
+            break;
+        }
+        switch(paquete.operacion){
+            //lucas(6/6): KM me avisa q se cayo un MS y la memoria quedo corrupta, hay q matar TODO y cerrar el KS
+        case MEMORIA_CORRUPTA: {
+            log_warning(logger, "Memoria corrupta detectada -- iniciando BSOD"); //para el debugging
+
+            finalizar_todos_los_procesos_con("BSOD");
+            Paquete apagado;
+            crear_paquete(&apagado, BSOD);
+            enviar_a_kernel_memory(&apagado);
+            liberar_paquete(&apagado);
+            //el TP dice q el KS se cierra despues de BSOD,no q sigue ejecutando
+            log_info(logger, "Kernel Scheduler finalizando por BSOD");
+            exit(EXIT_FAILURE);
+        }
+        //lucas(27/5): KM me pide desalojar todas las CPUs antes de compactar
+        case PEDIDO_COMPACTACION: {
+
+            log_info(logger, "## Inicio de compactacion");
+            flag_planificacion_pausada = true; //lucas(27/5): para evitar el race condition, la idea es que avise al planificador q pause (no evnia mas PIDs hasta fin de compactacion)
+            desalojar_todas_las_cpus(); //lucas(27/5): recordatorio de mandar INTERRUPCION a cada CPU registrada en cpus_conectadas
+
+            //lucas(27/5): mi idea es que bloquea hasta q todas las CPUs hayan vuelto sus PIDs
+            //lo armo con un semaforo contador (sem_t), detalles en ks_planificador.c xd
+            esperar_que_se_desalojen_todas();
+
+            Paquete ok; //lucas(25/5): OK, KM ya puede compactar
+            crear_paquete(&ok, FIN_COMPACTACION);
+            enviar_a_kernel_memory(&ok);
+            liberar_paquete(&ok);
+            break;
+        }
+             //lucas(6/6): KM me avisa q se libero memoria --> intentar des-suspender procesos en cola_susp_ready
+        case ESPACIO_LIBRE: {
+             uint32_t espacio_disponible = buffer_leer_uint32(&paquete.payload);
+             log_info(logger, "Recibido ESPACIO_LIBRE de KM (%u bytes disponibles), intentando des-suspender", espacio_disponible);
+             (void)espacio_disponible;   //por ahora no lo uso para decidir, lo logueo nomas
+             intentar_desuspender_procesos();
+            break;
+        }
+        case FIN_COMPACTACION: {
+            //lucas(27/5): KM termino de compactar, los procesos q habiamos desalojados vuelven a READY
+            log_info(logger, "## Fin de compactacion");
+
+            flag_planificacion_pausada = false;
+            //lucas(27/5): los procesos desalojados se ponen al principio de READY segun el TP
+            replanificar_procesos_desalojados();
+            break;
+        }
+            default:
+            log_warning(logger, "Operacion desconocida del KM %d", paquete.operacion);
+        }
+        liberar_paquete(&paquete);
+    }
+    return NULL;
 }

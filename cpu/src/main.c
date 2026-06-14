@@ -12,10 +12,10 @@ int main(int argc, char* argv[]) {
         cpu.pid = recibir_pid();
         solicitar_contexto();
 
-        log_registros(&cpu.registros);
         char *instruccion = cpu_fetch();
         cpu_decode_execute(instruccion);
         free(instruccion);
+        log_registros(&cpu.registros);
 
         cpu_check_interrupt();
 

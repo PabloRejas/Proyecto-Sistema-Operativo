@@ -13,10 +13,33 @@ typedef enum {
     REGISTRO_32
 } TamanioRegistro;
 
+static uint32_t leer_registro(void *registro, TamanioRegistro tamanio) {
+    uint32_t valor;
+    if (tamanio == REGISTRO_8) {
+        valor = *(uint8_t*)registro;
+        // El cast automático de uint8_t a uint32_t llena con ceros el número y no estoy loco
+        assert((valor & 0xffffff00) == 0);
+    }
+    else
+        valor = *(uint32_t*)registro;
+    return valor;
+}
+static void escribir_registro(void *registro, TamanioRegistro tamanio, uint32_t valor) {
+  // Comparo los punteros. Hay un único registro PC en todo el programa. Por eso
+  // funciona.
+  if (registro == &cpu.registros.pc)
+      // Le resto 1 para compensar el pc++ que viene más tarde (medio hacky pero funciona)
+      cpu.registros.pc = valor-1;
+  else if (tamanio == REGISTRO_8)
+      *(uint8_t*)registro = valor;
+  else
+      *(uint32_t*)registro = valor;
+}
+
 /* Retorna un puntero al campo dentro de cpu.registros que corresponde al nombre
  * del registro.
  */
-static void *obtener_registro(const char *nombre, TamanioRegistro *tamanio) {
+static void *buscar_registro(const char *nombre, TamanioRegistro *tamanio) {
 
     static const struct {
         const char *nombre;
@@ -54,13 +77,10 @@ static void *obtener_registro(const char *nombre, TamanioRegistro *tamanio) {
 
 void instruccion_set(char **operandos) {
     TamanioRegistro tamanio_registro;
-    void *registro = obtener_registro(operandos[0], &tamanio_registro);
+    void *registro = buscar_registro(operandos[0], &tamanio_registro);
     uint32_t valor = strtoul(operandos[1], NULL, 10);
 
-    if (tamanio_registro == REGISTRO_8)
-        *(uint8_t*)registro = valor;
-    else
-        *(uint32_t*)registro = valor;
+    escribir_registro(registro, tamanio_registro, valor);
 }
 
 typedef enum {
@@ -71,24 +91,19 @@ typedef enum {
 static void operacion_binaria(char **operandos, TipoOperacion tipo) {
     unsigned tamanio_registro_destino;
     unsigned tamanio_registro_origen;
-    void *registro_destino = obtener_registro(operandos[0], &tamanio_registro_destino);
-    void *registro_origen  = obtener_registro(operandos[1], &tamanio_registro_origen);
+    void *registro_destino = buscar_registro(operandos[0], &tamanio_registro_destino);
+    void *registro_origen  = buscar_registro(operandos[1], &tamanio_registro_origen);
 
     if (tamanio_registro_destino != tamanio_registro_origen)
         log_warning(logger, "operando entre registros de tamaños diferentes");
 
-    if (tipo == SUMA) {
-        if (tamanio_registro_destino == REGISTRO_8)
-            *(uint8_t*)registro_destino += *(uint8_t*)registro_origen;
-        else
-            *(uint32_t*)registro_destino += *(uint32_t*)registro_origen;
-    } else {
-        // Resta
-        if (tamanio_registro_destino == REGISTRO_8)
-            *(uint8_t*)registro_destino -= *(uint8_t*)registro_origen;
-        else
-            *(uint32_t*)registro_destino -= *(uint32_t*)registro_origen;
-    }
+    uint32_t destino = leer_registro(registro_destino, tamanio_registro_destino);
+    uint32_t origen  = leer_registro(registro_origen, tamanio_registro_origen);
+
+    if (tipo == SUMA)
+        escribir_registro(registro_destino, tamanio_registro_destino, destino+origen);
+    else // Resta
+        escribir_registro(registro_destino, tamanio_registro_destino, destino-origen);
 }
 void instruccion_sum(char **operandos) {
     operacion_binaria(operandos, SUMA);
@@ -101,7 +116,7 @@ void instruccion_sub(char **operandos) {
 void instruccion_mov_in(char **operandos) {
 
     TamanioRegistro tamanio_registro;
-    void *registro_datos = obtener_registro(operandos[0], &tamanio_registro);
+    void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
     (void)registro_datos; //lucas(6/6): me tiraba warning por consola, lo silencie xd
 
     if (tamanio_registro == REGISTRO_8) {
@@ -115,22 +130,11 @@ void instruccion_mov_out(char **operandos) { }
 void instruccion_jnz(char **operandos) {
 
     TamanioRegistro tamanio_registro;
-    void *registro = obtener_registro(operandos[0], &tamanio_registro);
+    void *registro = buscar_registro(operandos[0], &tamanio_registro);
 
-    uint32_t copia_registro;
-    if (tamanio_registro == REGISTRO_8) {
-        copia_registro = *(uint8_t*)registro;
-        // El cast automático de uint8_t a uint32_t llena con ceros el número y no estoy loco
-        assert((copia_registro & 0xffffff00) == 0);
-    }
-    else
-        copia_registro = *(uint32_t*)registro;
-
-    if (copia_registro) {
-        uint32_t pc_nuevo = strtoul(operandos[1], NULL, 10);
-        // Le resto 1 para compensar el pc++ que viene más tarde (medio hacky pero funciona)
-        cpu.registros.pc = pc_nuevo-1;
-    }
+    uint32_t valor = leer_registro(registro, tamanio_registro);
+    if (valor)
+        escribir_registro(&cpu.registros.pc, REGISTRO_32, strtoul(operandos[1], NULL, 10));
 }
 void instruccion_copy_mem(char **operandos) { }
 
