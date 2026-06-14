@@ -138,11 +138,6 @@ void atender_cliente(int socket_descriptor) {
                 char* path = buffer_leer_string(&recibido.payload);
                 crear_proceso(pid, path);
                 free(path); // ← obligatorio, buffer_leer_string hace malloc
-                // Paquete respuesta;
-                // respuesta.operacion = HANDSHAKE_OK;
-                // crear_buffer(&respuesta.payload);
-                // enviar_paquete(socket_descriptor, &respuesta);
-                // destruir_buffer(&respuesta.payload);
                 break;
             }
 
