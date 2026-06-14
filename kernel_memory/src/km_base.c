@@ -857,9 +857,7 @@ void eliminar_hueco(t_hueco_de_memoria* hueco)
 // ESCRITURA DE DATOS EN MEMORIA
 
 bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_escribir, uint32_t tamanio) {
-    /**
-     * TODO: Conectar con Memory Stick para hacerle el pedido de la escritura
-     */
+
     pthread_mutex_lock(&mutex_memoria);
 
     // Buscar el proceso
@@ -913,15 +911,21 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
 
         uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
         uint32_t a_escribir = (restante < disponibles) ? restante : disponibles;
-        //uint32_t dir_local = dir_actual - stick->base_global;
+        uint32_t dir_local = dir_actual - stick->base_global;
         
-        /**
-         * TODO: Reemplazar el codigo comentado por el envio por socket real
-         */
-        // Enviar solicitud de escritura al memory stick
-        // Mock de escritura
-        // enviar_escritura_ms(stick->socket, dir_local, a_escribir, (uint8_t*)bytes_a_escribir + bytes_escritos);
-        // esperar_confirmacion_ms(stick->socket);
+        // Enviar paquete de escritura al ms
+        Paquete peticion;
+        crear_paquete(&peticion, OP_ESCRIBIR_MEMORY_STICK);
+        buffer_agregar_uint32(&peticion.payload, dir_local);
+        buffer_agregar_uint32(&peticion.payload, a_escribir);
+        buffer_agregar(&peticion.payload, (uint8_t*)bytes_a_escribir + bytes_escritos, a_escribir);
+        enviar_paquete(stick->socket, &peticion);
+        liberar_paquete(&peticion);
+
+        // Recibir confirmacion de escritura del ms
+        Paquete respuesta;
+        esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket);
+        liberar_paquete(&respuesta);
 
         bytes_escritos += a_escribir;
         dir_actual += a_escribir;
@@ -954,9 +958,6 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
 
 //LECTURA DE DATOS EN MEMORIA
 void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bool* error_acceso) {
-    /**
-     * TODO: Conectar con Memory Stick para hacerle el pedido de la lectura
-     */
 
     *error_acceso = false;
     
@@ -1016,18 +1017,25 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
 
         uint32_t disponibles = (stick->base_global + stick->tamanio) - dir_actual;
         uint32_t a_leer = (restante < disponibles) ? restante : disponibles;
-        //uint32_t dir_local = dir_actual - stick->base_global;
+        uint32_t dir_local = dir_actual - stick->base_global;
 
         // Aritmetica de punteros directamente sobre el buffer de la salida
         uint8_t* destino_actual = (uint8_t*)buffer_resultado + bytes_leidos;
 
-        /**
-         * TODO: Reemplazar con lectura socket real
-         */
-        // Mock de lectura
-        // recibir_lectura_ms(stick->socket, dir_actual, a_leer, fragmento_leido);
-        // recv(stick->socket, (uint8_t*)buffer_resultado + bytes_leidos, a_leer, 0);
-        memset(destino_actual, 0, a_leer);// Es el mock actual
+        // Envio del paquete de lectura al ms
+        Paquete peticion;
+        crear_paquete(&peticion, OP_LEER_MEMORY_STICK);
+        buffer_agregar_uint32(&peticion.payload, dir_local);
+        buffer_agregar_uint32(&peticion.payload, a_leer);
+        enviar_paquete(stick->socket, &peticion);
+        liberar_paquete(&peticion);
+
+        // Recepcion de los datos enviados por el ms
+        Paquete respuesta;
+        esperar_paquete(&respuesta, PAQUETE, stick->socket);
+        buffer_leer(&respuesta.payload, destino_actual, a_leer);
+        liberar_paquete(&respuesta);
+        
 
         bytes_leidos += a_leer;
         dir_actual += a_leer;
@@ -1111,18 +1119,33 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
 
     while( rest > 0 ) {
         t_memory_stick* stick = buscar_stick(dir_act);
+        
+        if(stick == NULL){
+            log_error(logger,"Error en compactacion: Direccion origen %u fuera de rango", dir_act);
+            free(buffer);
+            return;
+        }
+
         uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
         uint32_t a_leer =  (rest < disp) ? rest : disp;
-        //uint32_t dir_local = dir_act - stick->base_global;
+        uint32_t dir_local = dir_act - stick->base_global;
 
-        /**
-         * TODO: Implementar comunicacion con socket
-         */
-        void* temporal = malloc(a_leer);
-        // recibir_de_socket(stick->socket, dir_local, temporal);
+        // Enviar pedido de lectura al stick
+        Paquete peticion;
+        crear_paquete(&peticion, OP_LEER_MEMORY_STICK);
+        buffer_agregar_uint32(&peticion.payload, dir_local);
+        buffer_agregar_uint32(&peticion.payload, a_leer);
+        enviar_paquete(stick->socket, &peticion);
+        liberar_paquete(&peticion);
 
-        memcpy((uint8_t*)buffer + leidos, temporal, a_leer);
-        free(temporal);
+        // Esperar respuesta de la lectura del stick
+        Paquete respuesta;
+        esperar_paquete(&respuesta, PAQUETE, stick->socket);
+
+        // Copiar los datos del paquete al buffer temporal
+        buffer_leer(&respuesta.payload, (uint8_t*)buffer, stick->socket);
+        liberar_paquete(&respuesta);
+
         leidos += a_leer;
         dir_act += a_leer;
         rest -= a_leer;
@@ -1132,16 +1155,35 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
     dir_act = destino_global;
     rest = tamanio;
     uint32_t escritos = 0;
+    
     while ( rest > 0 ) {
         t_memory_stick* stick = buscar_stick(dir_act);
+
+            if(stick == NULL) {
+                log_error(logger, "Error en compactación: Dirección destino %u fuera de rango", dir_act);
+                free(buffer);
+                return;
+            }
+
         uint32_t disp = (stick->base_global + stick->tamanio) - dir_act;
         uint32_t a_escribir = (rest < disp) ? rest : disp;
-        //uint32_t dir_local = dir_act - stick->base_global;
+        uint32_t dir_local = dir_act - stick->base_global;
 
-        /**
-         * TODO: Implementar comunicacion con socket
-         */
-        // enviar_a_socket(stick->socket, dir_local, a_escribir, (uint8_t*)buffer + escritos);
+        // Enviar pedido de escritura al stick
+        Paquete peticion;
+        crear_paquete(&peticion, OP_ESCRIBIR_MEMORY_STICK);
+        buffer_agregar_uint32(&peticion.payload, dir_local);
+        buffer_agregar_uint32(&peticion.payload, a_escribir);
+        buffer_agregar(&peticion.payload, (uint8_t*)buffer + escritos, a_escribir);
+        enviar_paquete(stick->socket, &peticion);
+        liberar_paquete(&peticion);
+  
+
+
+        // Esperar confirmacion de escritura del stick
+        Paquete respuesta;
+        esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket);
+        liberar_paquete(&respuesta);
 
         escritos += a_escribir;
         dir_act += a_escribir;
