@@ -538,7 +538,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
 
 
-
+//actualizo el contexto de ejecucion del proceso con los registros recibidos en el buffer del paquete, buscando el proceso por su PID recibido en el buffer del paquete
 void actualizar_contexto(Paquete* paquete){
     //leo el PID del buffer
     uint32_t pid = buffer_leer_uint32(&paquete->payload);
@@ -573,9 +573,9 @@ uint32_t memoria_total_libre() {
     return total;
 }
 
-//-----------------SWAP Y MANEJO DE MEMORIA VIRTUA------------/////
+//-----------------SWAP Y MANEJO DE MEMORIA VIRTUAL------------/////
 
-
+// Suspende un proceso, desasignando sus segmentos de memoria física y guardando su contenido en SWAP
 void suspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
@@ -607,7 +607,7 @@ void suspender_proceso(uint32_t pid){
 
     log_info(logger,"## Proceso %u suspendido", pid);
 }
-
+// Desasigna el segmento de memoria física, lo marca como en SWAP y le asigna bloques libres de swap para almacenar su contenido
 void suspender_segmento(t_segmento* segmento)
 {
     segmento->bloques_swap = list_create();
@@ -680,7 +680,7 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uin
     recibir_ok_swap();
 }
 
-
+// Desuspende un proceso, restaurando sus segmentos desde el SWAP
 void desuspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
 
@@ -707,7 +707,7 @@ void desuspender_proceso(uint32_t pid){
 
     log_info(logger,"## Proceso %u restaurado",pid);
 }
-
+// busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
 void restaurar_segmento(t_segmento* segmento)
 {
     if(!asignar_segmento_fisico(segmento)){
@@ -732,7 +732,7 @@ void restaurar_segmento(t_segmento* segmento)
     segmento->bloques_swap = NULL;
     segmento->en_swap = false;
 }
-
+// Copia cantidad_bytes bytes del bloque bloque_libre de SWAP y escribe en memoria física a partir de la direccion_logica.
 void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
 {
     Paquete paquete;
@@ -766,7 +766,7 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     free(datos);
 }
 
-
+// busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
 bool obtener_bloque_swap_libre(uint32_t* numero_bloque) {
 
     pthread_mutex_lock(&mutex_bitmap_swap);
@@ -788,7 +788,7 @@ bool obtener_bloque_swap_libre(uint32_t* numero_bloque) {
     return false;
 }
 
-
+// marco el bloque de swap como libre en el bitmap de swap, indicando que ya no esta ocupado y puede ser reutilizado
 void liberar_bloque_swap(uint32_t numero_bloque) {
     pthread_mutex_lock(&mutex_bitmap_swap);
 
@@ -797,7 +797,7 @@ void liberar_bloque_swap(uint32_t numero_bloque) {
     pthread_mutex_unlock(&mutex_bitmap_swap);
 }
 
-
+// busco un hueco de memoria física disponible para asignar el segmento, si encuentro uno lo asigno al segmento y actualizo el hueco, sino retorno false indicando que no hay espacio para asignar el segmento
 bool asignar_segmento_fisico(t_segmento* segmento)
 {
     pthread_mutex_lock(&mutex_memoria);
@@ -824,6 +824,7 @@ bool asignar_segmento_fisico(t_segmento* segmento)
     return true;
 }
 
+// libero el espacio de memoria física ocupado por el segmento, creando un nuevo hueco con la base y tamaño del segmento liberado, y luego consolidando los huecos para unir los contiguos
 void liberar_segmento_fisico(t_segmento* segmento)
 {
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
@@ -851,7 +852,7 @@ void recibir_ok_swap(void)
 
     destruir_buffer(&respuesta.payload);
 }
-
+// busco un hueco de memoria disponible para asignar el segmento, dependiendo del algoritmo de asignacion configurado (BEST FIT /WORST FIT), y retorno el hueco encontrado o NULL si no se encuentra ninguno
 t_hueco_de_memoria* buscar_hueco(uint32_t tamanio){
     if(strcmp(algoritmo_asignacion, "BEST") == 0)
         return buscar_best_fit(tamanio);
@@ -867,6 +868,7 @@ void eliminar_hueco(t_hueco_de_memoria* hueco)
     list_remove_element(t_hueco_de_memorias, hueco);
     free(hueco);
 }
+
 // ESCRITURA DE DATOS EN MEMORIA
 
 bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_escribir, uint32_t tamanio) {
