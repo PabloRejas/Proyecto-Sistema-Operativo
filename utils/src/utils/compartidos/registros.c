@@ -1,15 +1,21 @@
 #include "registros.h"
 
-void log_registros(const Registros *registros) {
-    log_debug(logger, "PC: %X EAX: %X EBX: %X ECX: %X EDX: %X SI: %X DI: %X",
+char *registros_a_string(const Registros *registros) {
+    return
+        string_from_format("PC: %X EAX: %X EBX: %X ECX: %X EDX: %X SI: %X DI: %X",
               registros->pc,
               registros->eax,
               registros->ebx,
               registros->ecx,
               registros->edx,
               registros->si,
-              registros->di
-    );
+              registros->di);
+}
+
+void log_registros(const Registros *registros) {
+    char *string = registros_a_string(registros);
+    log_debug(logger, "%s", string);
+    free(string);
 }
 
 void buffer_agregar_registros(Buffer *buffer, const Registros *registros) {
