@@ -152,4 +152,8 @@ int conectar_modulo(op_code tipo_handshake, t_config *config, const char *nombre
 // Igual a conectar_modulo(), pero pudiendo agregar un payload antes de llamar a la función.
 int conectar_modulo_con_paquete(const Paquete *paquete, t_config *config, const char *nombre_modulo);
 
+// Crea una conexión y envía el handshake sin validar que se reciba un HANDSHAKE_OK.
+// Retorna el socket de la nueva conexión
+int nueva_conexion(const Paquete *handshake, t_config *config, const char *nombre_modulo);
+
 #endif
