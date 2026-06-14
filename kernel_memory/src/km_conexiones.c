@@ -12,7 +12,11 @@ void atender_cliente(int socket_descriptor) {
 
     bool es_memory_stick = false; //es una variable q indica si el cliente que se conectó es un Memory Stick, para saber si tengo que avisar al KS en caso de desconexión
     Paquete handshake;
-    recibir_paquete(socket_descriptor, &handshake);
+
+    if (!recibir_paquete(socket_descriptor, &handshake)) {
+        liberar_conexion(socket_descriptor);
+        return;
+    }
     switch (handshake.operacion) {
         case HANDSHAKE_CPU: {
             uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
@@ -31,14 +35,13 @@ void atender_cliente(int socket_descriptor) {
             //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
             registrar_memory_stick(socket_descriptor, tamanio);
             
-            if (socket_kernel_scheduler == -1) {
-             log_error(logger, "## Scheduler no conectado");
-            return;
+            if (socket_kernel_scheduler != -1) {
+                //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
+                avisar_tamanio_total(socket_kernel_scheduler);
+            } else {
+                log_warning(logger, "## KS no conectado aun, se avisara cuando se conecte");
             }
-            //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica
-            avisar_tamanio_total(socket_kernel_scheduler);
 
-            log_info(logger, "Memory Stick Conectado de %u bytes Conectada", tamanio);
         
             break;
         case HANDSHAKE_SWAP:
@@ -64,26 +67,29 @@ void atender_cliente(int socket_descriptor) {
         Paquete recibido;
         bool ok = recibir_paquete(socket_descriptor, &recibido);
         if (!ok) {
-            //se da cuando se desconecta un memory stick
-        if (es_memory_stick) {
+            if (es_memory_stick) {
 
-            log_error(logger, "## Desconexión del Memory Stick - Socket: %d", socket_descriptor);
-            // Avisar al KS que la memoria está corrupta
-            if (socket_kernel_scheduler != -1) {
-                log_error(logger, "## Memoria corrupta — avisando al Kernel Scheduler");
-                Paquete aviso;
-                aviso.operacion = MEMORIA_CORRUPTA;
-                crear_buffer(&aviso.payload);
-                enviar_paquete(socket_kernel_scheduler, &aviso);
-                destruir_buffer(&aviso.payload);
-            } else {
-                log_error(logger, "## Memoria corrupta pero KS no está conectado");
+                desregistrar_memory_stick(socket_descriptor);
+                if (socket_kernel_scheduler != -1) {
+
+                    log_error(logger, "## Memoria corrupta — avisando al Kernel Scheduler");
+                    Paquete aviso;
+                    aviso.operacion = MEMORIA_CORRUPTA;
+                    crear_buffer(&aviso.payload);
+                    enviar_paquete(socket_kernel_scheduler, &aviso);
+                    destruir_buffer(&aviso.payload);
+                } else {
+                    log_error(logger, "## Memoria corrupta pero KS no conectado");
+                }
             }
+            break;
         }
-        break;
-    }
-        if (recibido.operacion == CLIENTE_DESCONECTADO) break;
-        log_info(logger, "Operación recibida: %d", recibido.operacion);
+
+        if (recibido.operacion == CLIENTE_DESCONECTADO) {
+            liberar_paquete(&recibido);
+            break;
+        }
+        //log_info(logger, "Operación recibida: %d", recibido.operacion);
 
     //Segun la operacion recibida, se llama a la funcion correspondiente
         switch (recibido.operacion) {
@@ -163,7 +169,12 @@ void atender_cliente(int socket_descriptor) {
                 destruir_buffer(&respuesta.payload);
                 break;
             }                       
-                                        
+            
+                case BSOD:
+                log_error(logger, "## BSOD recibido desde KS");
+                avisar_bsod_a_modulos();
+                raise(SIGINT);
+                break;
 
                 // TODO (Recibir un proceso creado por el Kernel Scheduler. Ej:
                 // el proceso inicial que se le pasa como parámetro de consola a KS)
@@ -177,7 +188,8 @@ void atender_cliente(int socket_descriptor) {
                 default:
                     log_warning(logger, "Operación desconocida: %d", recibido.operacion);
                     break;
-            }
+        }
+        liberar_paquete(&recibido);
                 
     }
 }
@@ -286,4 +298,31 @@ static void manejar_escritura(int socket_cliente, Paquete* paquete){
     
     enviar_paquete(socket_cliente, &respuesta);
     destruir_buffer(&respuesta.payload);
+}
+
+void avisar_bsod_a_modulos(void) {
+    log_info(logger, "## Avisando BSOD a todos los modulos...");
+
+    pthread_mutex_lock(&mutex_memoria);
+    if (memory_sticks != NULL) {
+        for (int i = 0; i < list_size(memory_sticks); i++) {
+            t_memory_stick* stick = list_get(memory_sticks, i);
+            if (stick->socket != -1) {
+                Paquete aviso;
+                aviso.operacion = BSOD;
+                crear_buffer(&aviso.payload);
+                enviar_paquete(stick->socket, &aviso);
+                destruir_buffer(&aviso.payload);
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_memoria);
+
+    if (socket_swap != -1) {
+        Paquete aviso;
+        aviso.operacion = BSOD;
+        crear_buffer(&aviso.payload);
+        enviar_paquete(socket_swap, &aviso);
+        destruir_buffer(&aviso.payload);
+    }
 }

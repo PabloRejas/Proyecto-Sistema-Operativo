@@ -1154,7 +1154,7 @@ void destruir_memory_stick(void* stick) {
 }
 
 /**
- * Copoa Bytes directamente de una direccion fisica global a otra
+ * Copia Bytes directamente de una direccion fisica global a otra
  */
 static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_global, uint32_t tamanio){
     if( origen_global == destino_global || tamanio == 0) return;
@@ -1310,7 +1310,43 @@ void realizar_compactacion(void) {
 }
 
 
+void desregistrar_memory_stick(int socket_descriptor) {
+    pthread_mutex_lock(&mutex_memoria);
 
+    // Buscar el stick por socket
+    t_memory_stick* stick_a_remover = NULL;
+    int index = -1;
+
+    for (int i = 0; i < list_size(memory_sticks); i++) {
+        t_memory_stick* stick = list_get(memory_sticks, i);
+        if (stick->socket == socket_descriptor) {
+            stick_a_remover = stick;
+            index = i;
+            break;
+        }
+    }
+
+    if (stick_a_remover == NULL) {
+        pthread_mutex_unlock(&mutex_memoria);
+        return;
+    }
+
+    // Restar su tamaño de la memoria total
+    memoria_total -= stick_a_remover->tamanio;
+
+    // Removerlo de la lista
+    list_remove(memory_sticks, index);
+
+    // Su espacio queda corrupto — NO agregarlo como hueco libre
+    // porque los datos que tenia ya no son accesibles
+
+    pthread_mutex_unlock(&mutex_memoria);
+
+    log_error(logger, "## Memory Stick desconectado - Base: %u Tamanio: %u",
+              stick_a_remover->base_global, stick_a_remover->tamanio);
+
+    destruir_memory_stick(stick_a_remover);
+}
 
 
 // Al recibir Ctrl+C, cerramos el socket servidor.
@@ -1320,7 +1356,34 @@ void realizar_compactacion(void) {
 // en signal handlers segun POSIX.
 static void manejador_sigint(int sig) {
     km_ejecutando = 0;
-    close(socket_servidor); // desbloquea el accept() inmediatamente
+
+    /*// Primero avisar a todos los MS
+    // No tomamos mutex en signal handler pero en este punto
+    // es seguro porque vamos a cerrar todo
+    if (memory_sticks != NULL) {
+        for (int i = 0; i < list_size(memory_sticks); i++) {
+            t_memory_stick* stick = list_get(memory_sticks, i);
+            if (stick->socket != -1) {
+                Paquete aviso;
+                aviso.operacion = BSOD;
+                crear_buffer(&aviso.payload);
+                enviar_paquete(stick->socket, &aviso);
+                destruir_buffer(&aviso.payload);
+            }
+        }
+    }
+    
+    // Avisar al Swap
+    if (socket_swap != -1) {
+        Paquete aviso;
+        aviso.operacion = BSOD;
+        crear_buffer(&aviso.payload);
+        enviar_paquete(socket_swap, &aviso);
+        destruir_buffer(&aviso.payload);
+    }
+    */
+    // Cerrar el servidor al final para desbloquear el accept()
+    close(socket_servidor);
 }
 
 
@@ -1328,6 +1391,7 @@ static void manejador_sigint(int sig) {
 // Se llama una sola vez al inicio del main, antes del loop.
 volatile sig_atomic_t* inicializar_señales(void) {
     signal(SIGINT, manejador_sigint);
+    signal(SIGPIPE, SIG_IGN); // evita crash si un socket se cierra mientras escribimos
     return &km_ejecutando;
 }
 

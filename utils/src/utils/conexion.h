@@ -51,8 +51,9 @@ typedef enum{
     OP_ESCRIBIR_MEMORY_STICK,
     OP_LEER_MEMORY_STICK,
 
-    MEMORIA_CORRUPTA, //debido a que se desconectó un Memory Stick en ejecución // INTERRUPCION??, no, muere el programa completo me lo dijo el profe, avisa a KS y el proyecto termina su ejecuciòn
-
+    MEMORIA_CORRUPTA, 
+    BSOD, 
+    
     OP_SOLICITAR_COMPACTACION,
     OP_INICIAR_COMPACTACION,
     OP_COMPACTACION_FINALIZADA,

@@ -187,6 +187,7 @@ void eliminar_hueco(t_hueco_de_memoria* hueco);
 
 void finalizar_proceso(uint32_t pid) ;
 
+void desregistrar_memory_stick(int socket_descriptor);
 //-----------------FUNCIONES DE LIBERACION DE MEMORIA------------------------//
 
 //Liberacion de memoria de un proceso
@@ -196,6 +197,7 @@ void liberar_procesos();
 //liberacion de memoria de un memory_stick
 void destruir_memory_stick(void* memory_stick);
 
+void avisar_bsod_a_modulos(void);
 //void mock_crear_proceso(uint32_t pid, char* path);
 
 #endif

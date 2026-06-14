@@ -128,7 +128,14 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
                 break;
             }
+        case BSOD:
+            log_error(logger, "## BSOD recibido — cerrando Swap");
+            fclose(archivo_swap);
+            log_destroy(logger);
+            config_destroy(config);
+            exit(0);
 
+          
             default:
 
                 log_warning(logger,"Operacion desconocida: %d",paquete.operacion);
