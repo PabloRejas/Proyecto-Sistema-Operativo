@@ -247,6 +247,8 @@ while(1){
                     if(suspendido != NULL){
                         cambiar_estado_proceso(suspendido, ESTADO_SUSP_READY);
                         agregar_a_susp_ready(suspendido);
+                        // Intentamos desuspender porque puede darse el caso de que vaya a susp_ready pero que este en condiciones para pasar a ready
+                        intentar_desuspender_procesos();
                     }
                 }
                 
@@ -358,6 +360,8 @@ while(1){
             cambiar_estado_proceso(proceso, ESTADO_SUSP_READY);
             agregar_a_susp_ready(proceso);
             //ojo: NO va a READY directo, espera a q llegue ESPACIO_LIBRE para des-suspender
+            // Uriel 14/06: Intentar desuspender porque a pesar de estar en condiciones para desuspender, se queda bloqueado sin transicionar porque nadie le avisa que hay espacio libre
+            intentar_desuspender_procesos(); 
             break;
         }
 
