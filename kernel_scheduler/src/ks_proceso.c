@@ -1,5 +1,6 @@
 #include "ks_proceso.h"
 #include "ks_colas.h"
+#include "ks_conexiones.h"
 
 t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad) {
     t_proceso *nuevo = malloc(sizeof(t_proceso)); //Lucas: le digo que reserve memoria en el heap la cantidad que calculo
@@ -40,8 +41,8 @@ static void solicitar_creacion_proceso_a_memoria(uint32_t pid, const char *path)
     crear_paquete(&paquete_crear, CREAR_PROCESO);
     buffer_agregar_uint32(&paquete_crear.payload, pid);
     buffer_agregar_string(&paquete_crear.payload, path);
-    // Marcos: enviar_a_kernel_memory(&paquete_crear); (???)
-    enviar_paquete(socket_kernel_memory, &paquete_crear);
+    // Marcos: enviar_a_kernel_memory(&paquete_crear); (???) //Lucas: bro, te haces al capo, y sos terrible capo, te quiero amigo 
+    enviar_a_kernel_memory(&paquete_crear);
     liberar_paquete(&paquete_crear);
 }
 

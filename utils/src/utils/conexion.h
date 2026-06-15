@@ -43,8 +43,8 @@ typedef enum{
 
     IO_FINALIZADA, // INTERRUPCION
 
-    PEDIDO_COMPACTACION,
-    FIN_COMPACTACION,
+    PEDIDO_COMPACTACION, //lucas(15/6): es lo mismo OP_SOLICITAR_COMPACTACION,
+    FIN_COMPACTACION, //lucas(15/6): es lo mismo OP_INICIAR_FINALIZADA
     ESPACIO_LIBRE, //KM le envia el espacio total al KS ya que se dispone de mas memoria
 
     OP_RECIBIR_MEMORIA_MEMORY_STICK,
@@ -54,9 +54,9 @@ typedef enum{
     MEMORIA_CORRUPTA, 
     BSOD, 
     
-    OP_SOLICITAR_COMPACTACION,
+    OP_SOLICITAR_COMPACTACION, //lucas(15/6): es lo mismo que PEDIDO_COMPACTACION, no lo puedo dejar comentado porque afectara el orden para los siguientes OP y es un embole la verdad xd
     OP_INICIAR_COMPACTACION,
-    OP_COMPACTACION_FINALIZADA,
+    OP_COMPACTACION_FINALIZADA, //lucas(15/6): es lo mismo que FIN_COMPACTACION, no lo puedo dejar comentado porque afectara el orden para los siguientes OP y es un embole la verdad xd
 
     ERR_SEG_FAULT,
     EXITO_LECTURA,
@@ -65,11 +65,11 @@ typedef enum{
     EXITO_MEM_FREE,
     ERROR_MEM_FREE,
 
-    OP_MEM_ALLOC,
-    OP_MEM_FREE,
+    OP_MEM_ALLOC, //lucas(15/6):no lo puedo dejar comentado porque afectara el orden para los siguientes OP y es un embole la verdad xd
+    OP_MEM_FREE, //lucas(15/6):no lo puedo dejar comentado porque afectara el orden para los siguientes OP y es un embole la verdad xd
 
-    CREAR_SEGMENTO,
-    ELIMINAR_SEGMENTO,
+    CREAR_SEGMENTO, // lucas(15/6): es lo mismo (en el grupo en la parte de diagramas lo habia puesto) OP_MEM_ALLOC,
+    ELIMINAR_SEGMENTO, //lucas(15/6): es lo mismo OP_MEM_FREE,
     RESPUESTA_SEGMENTO,
 
     LEER_BLOQUE_SWAP,

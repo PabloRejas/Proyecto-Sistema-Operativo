@@ -137,7 +137,7 @@ void atender_cliente(int socket_descriptor) {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 char* path = buffer_leer_string(&recibido.payload);
                 crear_proceso(pid, path);
-                free(path); // ← obligatorio, buffer_leer_string hace malloc
+                free(path); // ←[muy sus esa flecha perfecta xd "<--"] obligatorio, buffer_leer_string hace malloc
                 break;
             }
 
@@ -159,12 +159,12 @@ void atender_cliente(int socket_descriptor) {
                 finalizar_proceso(pid);
                 break;
             }
-                case OP_MEM_ALLOC: {
+                case CREAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
 
                 manejar_solicitud_alloc(socket_descriptor, &recibido);
                 break;
             } 
-                case OP_MEM_FREE: {
+                case ELIMINAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
                 bool ok = eliminar_segmento(pid, id_segmento);
@@ -232,14 +232,14 @@ static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
 
         // Notificar scheduler la necesidad de compactar
         Paquete peticion_compactacion;
-        peticion_compactacion.operacion = OP_SOLICITAR_COMPACTACION;
+        peticion_compactacion.operacion = PEDIDO_COMPACTACION; //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
         crear_buffer(&peticion_compactacion.payload);
         enviar_paquete(socket_kernel_scheduler, &peticion_compactacion);
         destruir_buffer(&peticion_compactacion.payload);
 
         // Esperar confirmacion de desalojo de CPUs
         Paquete confirmacion;
-        esperar_paquete(&confirmacion, OP_INICIAR_COMPACTACION, socket_kernel_scheduler);
+        esperar_paquete(&confirmacion, FIN_COMPACTACION, socket_kernel_scheduler);
         liberar_paquete(&confirmacion);
 
         // Ejecutar la compactacion
@@ -247,7 +247,7 @@ static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
 
         // Notificar al scheduler que finalizamos la compactacion
         Paquete fin_compactacion;
-        fin_compactacion.operacion = OP_COMPACTACION_FINALIZADA;
+        fin_compactacion.operacion = FIN_COMPACTACION;
         crear_buffer(&fin_compactacion.payload);
         enviar_paquete(socket_kernel_scheduler, &fin_compactacion);
         destruir_buffer(&fin_compactacion.payload);

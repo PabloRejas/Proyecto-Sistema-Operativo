@@ -1,5 +1,6 @@
 #include "ks_planificador.h"
 #include "ks_colas.h"
+#include "ks_conexiones.h"
 #include <unistd.h>
 #include <semaphore.h> 
 
@@ -169,8 +170,7 @@ void desalojar_todas_las_cpus(void){
     for(int i = 0; i < list_size(cpus_conectadas); i++){
         t_cpu_info *cpu = list_get(cpus_conectadas, i);
         if(cpu_esta_libre(cpu->id_cpu)) continue; //pero sin proceso, no hace falta desalojar
-
-        cpus_a_esperar++;
+        //cpus_a_esperar++;
         Paquete paquete;
         crear_paquete(&paquete, FIN_QUANTUM);
         if(cpu->socket_interrupcion != -1){
@@ -346,7 +346,7 @@ static void solicitar_suspension_a_km(uint32_t pid){
     Paquete paquete;
     crear_paquete(&paquete, SUSPENDER_PROCESO);
     buffer_agregar_uint32(&paquete.payload, pid);
-    enviar_paquete(socket_kernel_memory, &paquete);
+    enviar_a_kernel_memory(&paquete);
     liberar_paquete(&paquete);
 }
 
@@ -355,7 +355,7 @@ static void solicitar_desuspension_a_km(uint32_t pid){
     Paquete paquete;
     crear_paquete(&paquete, DESUSPENDER_PROCESO);
     buffer_agregar_uint32(&paquete.payload, pid);
-    enviar_paquete(socket_kernel_memory, &paquete);
+    enviar_a_kernel_memory(&paquete);
     liberar_paquete(&paquete);
 }
 
