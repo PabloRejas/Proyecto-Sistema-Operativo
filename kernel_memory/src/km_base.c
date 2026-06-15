@@ -10,6 +10,7 @@ Paquete paquete;
 pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap_swap = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_swap_comunicacion = PTHREAD_MUTEX_INITIALIZER;
 
 uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
@@ -654,6 +655,7 @@ void suspender_segmento(t_segmento* segmento)
 
 //Copia bytes_a_copiar bytes de memoria física y escribilos en el bloque bloque_libre de SWAP.
 void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uint32_t cantidad_bytes){
+    pthread_mutex_lock(&mutex_swap_comunicacion);
 
     t_memory_stick* stick =buscar_stick(direccion_logica);
 
@@ -678,6 +680,8 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uin
     destruir_buffer(&paquete.payload);
 
     recibir_ok_swap();
+    pthread_mutex_unlock(&mutex_swap_comunicacion);
+
 }
 
 // Desuspende un proceso, restaurando sus segmentos desde el SWAP
@@ -735,6 +739,7 @@ void restaurar_segmento(t_segmento* segmento)
 // Copia cantidad_bytes bytes del bloque bloque_libre de SWAP y escribe en memoria física a partir de la direccion_logica.
 void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
 {
+    pthread_mutex_lock(&mutex_swap_comunicacion);
     Paquete paquete;
 
     paquete.operacion = LEER_BLOQUE_SWAP;
@@ -764,6 +769,7 @@ void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,u
     memcpy(stick->memoria_asignada +base_local, datos ,cantidad_bytes);
 
     free(datos);
+    pthread_mutex_lock(&mutex_swap_comunicacion);
 }
 
 // busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
