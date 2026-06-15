@@ -71,6 +71,9 @@ sleep 0.5
 
 # Y repetir...
 ejecutar kernel_scheduler ../scripts/proceso_inicial.txt
+#Agrego esto aca comentado porque localmente tengo las pruebas dentro de la carpeta del repositorio
+#ejecutar kernel_scheduler ../plug-n-pray-pruebas/MEMORIA_PRE_0.prc
+
 sleep 0.5
 
 ejecutar memory_stick 1024
