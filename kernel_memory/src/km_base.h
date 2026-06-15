@@ -7,7 +7,6 @@
 #include <utils/compartidos/registros.h>
 #include <signal.h>
 
-
 //variables globales
 extern t_config *config;
 extern int socket_servidor;

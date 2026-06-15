@@ -11,6 +11,7 @@ pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap_swap = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_swap_comunicacion = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_swap_operacion = PTHREAD_MUTEX_INITIALIZER; 
 
 uint32_t tamanio_bloque;
 uint32_t tamanio_swap_total;
@@ -578,6 +579,7 @@ uint32_t memoria_total_libre() {
 
 // Suspende un proceso, desasignando sus segmentos de memoria física y guardando su contenido en SWAP
 void suspender_proceso(uint32_t pid){
+    pthread_mutex_lock(&mutex_swap_operacion);
     char* key = string_itoa(pid);
 
     pthread_mutex_lock(&mutex_procesos);  
@@ -589,7 +591,7 @@ void suspender_proceso(uint32_t pid){
     if(proceso == NULL)
     {
         log_error(logger,"PID %u inexistente",pid);
-
+        pthread_mutex_unlock(&mutex_swap_operacion);
         return;
     }
 
@@ -607,6 +609,7 @@ void suspender_proceso(uint32_t pid){
     }
 
     log_info(logger,"## Proceso %u suspendido", pid);
+    pthread_mutex_unlock(&mutex_swap_operacion);
 }
 // Desasigna el segmento de memoria física, lo marca como en SWAP y le asigna bloques libres de swap para almacenar su contenido
 void suspender_segmento(t_segmento* segmento)
@@ -686,6 +689,7 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uin
 
 // Desuspende un proceso, restaurando sus segmentos desde el SWAP
 void desuspender_proceso(uint32_t pid){
+    pthread_mutex_lock(&mutex_swap_operacion);
     char* key = string_itoa(pid);
 
     pthread_mutex_lock(&mutex_procesos); 
@@ -694,8 +698,10 @@ void desuspender_proceso(uint32_t pid){
 
     free(key);
 
-    if(proceso == NULL)
+    if(proceso == NULL){
+        pthread_mutex_unlock(&mutex_swap_operacion);
         return;
+    }
 
     t_list* segmentos =proceso->contexto_de_ejecucion->tabla_segmentos;
 
@@ -710,6 +716,7 @@ void desuspender_proceso(uint32_t pid){
     }
 
     log_info(logger,"## Proceso %u restaurado",pid);
+    pthread_mutex_unlock(&mutex_swap_operacion);
 }
 // busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
 void restaurar_segmento(t_segmento* segmento)

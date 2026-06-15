@@ -11,6 +11,8 @@ static uint32_t proximo_pid = 1;
 static pthread_mutex_t mutex_proximo_pid = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_envio_kernel_memory = PTHREAD_MUTEX_INITIALIZER;
 
+sem_t sem_creacion_proceso;
+
 //~~~~~~~~~~~~~~~~ CONTADOR ATOMICO DE PIDS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(26/5): cada vez q un proceso ejecuta INIT_PROC necesito un PID nuevo y unico
 //arrancamos en 1 porq el 0 ya esta reservado para el proceso inicial
@@ -33,6 +35,7 @@ int conectar_kernel_memory(void){
     op_code respuesta = recibir_handshake(socket_kernel_memory);
 
     if(respuesta == HANDSHAKE_OK){
+        sem_init(&sem_creacion_proceso, 0, 0);
         log_info(logger, "## Conectado a Kernel Memory");
         //lucas(12/6): apenas cierra el handshake levantamos el hilo lector, igual que hacemos con cada clioete del servidor
         pthread_t hilo_lector_kernel_memory;
@@ -397,6 +400,9 @@ while(1){
             buffer_agregar_string(&paquete_crear_proceso.payload, path_archivo);
             enviar_a_kernel_memory(&paquete_crear_proceso);
             liberar_paquete(&paquete_crear_proceso);
+
+            //Bloquearse hasta que el KM confirme la creacion del proceso
+            sem_wait(&sem_creacion_proceso);
         
             free(path_archivo);
 
@@ -493,6 +499,14 @@ void *atender_kernel_memory(void *sin_uso){
             break;
         }
         switch(paquete.operacion){
+            case HANDSHAKE_OK: {
+                sem_post(&sem_creacion_proceso);
+                break;
+            }
+            case RESPUESTA_SEGMENTO: {
+                // No requerimos procesar nada, con este case evitamos el warning de operacion desconocida.
+                break;
+            }
             //lucas(6/6): KM me avisa q se cayo un MS y la memoria quedo corrupta, hay q matar TODO y cerrar el KS
         case MEMORIA_CORRUPTA: {
             log_warning(logger, "Memoria corrupta detectada -- iniciando BSOD"); //para el debugging

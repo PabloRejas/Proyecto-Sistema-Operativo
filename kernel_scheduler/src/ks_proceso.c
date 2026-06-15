@@ -43,6 +43,9 @@ static void solicitar_creacion_proceso_a_memoria(uint32_t pid, const char *path)
     // Marcos: enviar_a_kernel_memory(&paquete_crear); (???)
     enviar_paquete(socket_kernel_memory, &paquete_crear);
     liberar_paquete(&paquete_crear);
+
+    // Bloquearse hasta que el KM confirme que se creó
+    sem_wait(&sem_creacion_proceso);
 }
 
 //Lucas: basicamente el tp exige que el KS arranque con un proceso inicial (PID0) que es el padre de todos los procesos del sistema

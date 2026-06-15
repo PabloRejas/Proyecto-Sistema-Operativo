@@ -138,6 +138,13 @@ void atender_cliente(int socket_descriptor) {
                 char* path = buffer_leer_string(&recibido.payload);
                 crear_proceso(pid, path);
                 free(path); // ← obligatorio, buffer_leer_string hace malloc
+
+                // Confirmamos la creacion exitosa del proceso
+                Paquete respuesta;
+                respuesta.operacion = HANDSHAKE_OK;
+                crear_buffer(&respuesta.payload);
+                enviar_paquete(socket_descriptor, &respuesta);
+                destruir_buffer(&respuesta.payload);
                 break;
             }
 
@@ -271,7 +278,7 @@ static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
 
     // Responder el resultado
     Paquete respuesta;
-    respuesta.operacion = resultado == ALLOC_OK ? ALLOC_OK : ALLOC_NOT_OK;
+    respuesta.operacion = RESPUESTA_SEGMENTO;
     crear_buffer(&respuesta.payload);
     buffer_agregar_uint32(&respuesta.payload, resultado);
     enviar_paquete(socket_cliente, &respuesta);
