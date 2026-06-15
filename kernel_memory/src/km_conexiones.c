@@ -159,7 +159,7 @@ void atender_cliente(int socket_descriptor) {
                 finalizar_proceso(pid);
 
                 // Notificacion al KS de que hay mas memoria
-                if(socket_kernel_scheduler =! -1){
+                if(socket_kernel_scheduler != -1){
                     avisar_tamanio_total(socket_kernel_scheduler);
                 }
                 break;
