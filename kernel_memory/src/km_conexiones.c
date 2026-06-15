@@ -157,6 +157,11 @@ void atender_cliente(int socket_descriptor) {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 // elimina del diccionario y libera huecos de todos sus segmentos
                 finalizar_proceso(pid);
+
+                // Notificacion al KS de que hay mas memoria
+                if(socket_kernel_scheduler =! -1){
+                    avisar_tamanio_total(socket_kernel_scheduler);
+                }
                 break;
             }
                 case CREAR_SEGMENTO: 
@@ -175,6 +180,12 @@ void atender_cliente(int socket_descriptor) {
                 crear_buffer(&respuesta.payload);
                 enviar_paquete(socket_descriptor, &respuesta);
                 destruir_buffer(&respuesta.payload);
+
+                // Si se elimino con exito, notificamos la memoria total
+                if(ok && socket_kernel_scheduler != -1){
+                    avisar_tamanio_total(socket_kernel_scheduler);
+                }
+
                 break;
             }                       
             
