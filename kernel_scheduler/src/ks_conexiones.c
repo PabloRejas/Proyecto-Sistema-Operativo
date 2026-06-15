@@ -90,7 +90,7 @@ vuelta del loop quedo esperando un paquete q ya no va a llegar xd
 void atender_cliente(int socket_descriptor){
 Paquete handshake;
 if(!recibir_paquete(socket_descriptor, &handshake)) return;
-
+uint32_t id_cpu_de_este_socket = 0; //lucas(15/6): lo guardo para el desalojo por interrupcion
 switch(handshake.operacion){
     case HANDSHAKE_CPU: {
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
@@ -100,6 +100,7 @@ switch(handshake.operacion){
     }
     case HANDSHAKE_CPU_INTERRUPCIONES: {
         uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
+        id_cpu_de_este_socket = id_cpu; //lucas(15/6): guardo cual CPU es este socket
         registrar_socket_interrupciones(id_cpu, socket_descriptor); //chau warning de id_cpu xd
         break;
     }
@@ -125,7 +126,7 @@ while(1){
     switch(paquete.operacion){
         //lucas(26/5): la CPU nos confirma q el quantum termino (despues de q nuestro timer le mando FIN_QUANTUM)
         //el proceso vuelve al final de READY a hacer la cola de nuevo
-        case FIN_QUANTUM: {
+        /*case FIN_QUANTUM: {
             uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
@@ -142,7 +143,7 @@ while(1){
                 }
             }
             break;
-        }
+        }*/
         /*lucas(26/5): el proceso ejecuto un SLEEP/STDIN/STDOUT en su pseudocodigo, lo q hice fue:
         sacarlo de EXEC, mandarlo a BLOCKED y delegar la peticion al IO correspondiente
         (el q tenga el nombre q dice el payload, ej: si dice "STDOUT" busca eñ IO STDOUT)
@@ -255,7 +256,7 @@ while(1){
                 break;
             }
             cambiar_estado_proceso(proceso, ESTADO_EXIT);
-            log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCES", proceso->pid);
+            log_info(logger, "## (%u) finalizo su ejecucion con motivo de SUCCESS", proceso->pid);
             avisar_km_destruir_proceso(pid);
             destruir_proceso(proceso);
             break;
@@ -360,7 +361,6 @@ while(1){
         }
         case PEDIDO_DESALOJO_INTERRUPCION: {
             /* marcos(14/6):
-             *
              * Check Interrupt
              *
              * En este momento, se deberá chequear si el Kernel Scheduler nos
@@ -369,16 +369,31 @@ while(1){
              * Memory y se le devuelve el PID al Kernel Scheduler con el motivo
              * de la interrupción. Caso contrario, se descarta la interrupción.
              */
-            Paquete paquete;
+            /*Paquete paquete;
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             op_code tipo = buffer_leer_uint32(&paquete.payload);
             liberar_paquete(&paquete);
             log_warning(logger, "TODO: PEDIDO_DESALOJO_INTERRUPCION recibido de CPU (pid=%u, tipo=%i)", pid, tipo);
+            break;*/
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            op_code tipo = buffer_leer_uint32(&paquete.payload);
+            char *clave_cpu = string_itoa(id_cpu_de_este_socket);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+            if(proceso != NULL){
+                if(flag_planificacion_pausada){
+                    registrar_cpu_desalojada(proceso);
+                } else {
+                    cambiar_estado_proceso(proceso, ESTADO_READY);
+                    agregar_a_ready(proceso); //lucas(15/6): el olanificador le da otro proceso a esta CPU
+                }
+            }
+            log_info(logger, "(%u) - lo desaloje por interrupcion (tipo=%i)", pid, tipo); //lucas(15/6): log para el debug
             break;
         }
 
         default:
-            log_warning(logger, " Operacion %d no manejada", paquete.operacion);
+            log_warning(logger, "Operacion %d no manejada", paquete.operacion);
     }
     liberar_paquete(&paquete);
 }

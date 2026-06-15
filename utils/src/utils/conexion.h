@@ -22,7 +22,7 @@ typedef enum{
  // ----------------- CHECKPOINT 2 --------------------
     ENVIAR_PID,
     DEVOLVER_PID,
-    FIN_QUANTUM, // INTERRUPCION
+    FIN_QUANTUM, // INTERRUPCION //lucas(15/6): ya lo hace PEDIDO_DESALOJO_INTERRUPCION, codigo muerto
 
     SOLICITAR_CONTEXTO,
     ENVIAR_CONTEXTO,
