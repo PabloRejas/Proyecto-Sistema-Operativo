@@ -159,11 +159,13 @@ void atender_cliente(int socket_descriptor) {
                 finalizar_proceso(pid);
                 break;
             }
+                case CREAR_SEGMENTO: 
                 case OP_MEM_ALLOC: {
 
                 manejar_solicitud_alloc(socket_descriptor, &recibido);
                 break;
             } 
+                case ELIMINAR_SEGMENTO:
                 case OP_MEM_FREE: {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
