@@ -185,6 +185,14 @@ while(1){
 
             mutex_init(nombre_mutex);
             free(nombre_mutex);
+
+            //Devolver el control a la CPU
+            Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, pid);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
+
             break;
         }
         case SYSCALL_MUTEX_LOCK: {
@@ -206,6 +214,13 @@ while(1){
                 cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
                 agregar_a_blocked(proceso);
                 iniciar_temporizador_suspension(proceso->pid);
+            } else {
+            // Se concede el mutex. El proceso continua. hay que avisarle al CPU
+            Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, proceso->pid);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
             }
             // si fue true: mutex_lock le entrego el mutex al toque, el proceso sigue ejecutando, no hay q hacer nada xd
             free(nombre_mutex);
@@ -238,6 +253,14 @@ while(1){
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);
+
+            //Devolver el control a la CPU
+            Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, pid);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
+
             break;
         }
         //lucas(26/5): el proceso termino, va a EXIT con motivo SUCCESS y le avisamos a KM q libere los segmentos (coff Pablo)
@@ -282,6 +305,14 @@ while(1){
             buffer_agregar_uint32(&pedido.payload, tamanio);
             enviar_a_kernel_memory(&pedido);
             liberar_paquete(&pedido);
+
+            // Devolver control a la CPU
+            Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, pid);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
+
             break;
         }
         case SYSCALL_MEM_FREE: {
@@ -299,6 +330,14 @@ while(1){
             buffer_agregar_uint32(&pedido.payload, id_segmento);
             enviar_a_kernel_memory(&pedido);
             liberar_paquete(&pedido);
+
+            // Devolver control a la CPU
+                        Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, pid);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
+
             break;
         }
         //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
@@ -356,6 +395,14 @@ while(1){
             liberar_paquete(&paquete_crear_proceso);
         
             free(path_archivo);
+
+            // Devolver el control a la CPU para que el padre siga ejecutando
+            Paquete respuesta;
+            crear_paquete(&respuesta, DEVOLVER_PID);
+            buffer_agregar_uint32(&respuesta.payload, pid_padre);
+            enviar_paquete(socket_descriptor, &respuesta);
+            liberar_paquete(&respuesta);
+
             break;
         }
         case PEDIDO_DESALOJO_INTERRUPCION: {
