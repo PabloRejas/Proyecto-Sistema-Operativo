@@ -69,7 +69,7 @@ uint32_t recibir_pid() {
     }
     uint32_t pid = buffer_leer_uint32(&paquete.payload);
     liberar_paquete(&paquete);
-    log_debug(logger, "PID recibido: %u", cpu.pid);
+    log_debug(logger, "PID recibido: %u", pid);
     return pid;
 }
 
