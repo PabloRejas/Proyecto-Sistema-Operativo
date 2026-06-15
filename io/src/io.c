@@ -1,8 +1,9 @@
 #include "io.h"
 
-static void contestar_finalizacion_io(void) {
+static void contestar_finalizacion_io(uint32_t pid) {
     Paquete resultado_io;
     crear_paquete(&resultado_io, IO_FINALIZADA);
+    buffer_agregar_uint32(&resultado_io.payload, pid);
     enviar_paquete(socket_kernel_scheduler, &resultado_io);
     liberar_paquete(&resultado_io);
     return;
@@ -40,6 +41,7 @@ void io_stdin(Paquete *paquete){
     //Enviar respuesta al KS con IO_FINALIZADA, incluyendo el input del usuario
     Paquete resultado_io;
     crear_paquete(&resultado_io, IO_FINALIZADA);
+    buffer_agregar_uint32(&resultado_io.payload, pid);
     buffer_agregar(&resultado_io.payload, input, cantidad);
     enviar_paquete(socket_kernel_scheduler, &resultado_io);
     liberar_paquete(&resultado_io);
@@ -67,7 +69,7 @@ void io_stdout(Paquete *paquete){
     log_info(logger, "## PID: %d - Fin de IO", pid);
 
     // Enviar respuesta al KS con IO_FINALIZADA
-    contestar_finalizacion_io();
+    contestar_finalizacion_io(pid);
 
     free(cadena);
     return;
@@ -92,7 +94,7 @@ void io_sleep(Paquete *paquete){
     log_info(logger, "## PID: %d - Fin de IO", pid);
     
     //Enviar respuesta al KS con IO_FINALIZADA
-    contestar_finalizacion_io();
+    contestar_finalizacion_io(pid);
 
     return;
 }
