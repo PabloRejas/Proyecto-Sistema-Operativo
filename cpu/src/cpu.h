@@ -24,7 +24,7 @@ extern CPU cpu;
 void inicializar_cpu(int argc, char **argv);
 void crear_conexiones();
 
-uint32_t recibir_pid();
+void recibir_pid();
 void solicitar_contexto();
 char *cpu_fetch();
 

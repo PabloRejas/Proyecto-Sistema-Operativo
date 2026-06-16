@@ -10,7 +10,7 @@ int main(int argc, char* argv[]) {
 
     crear_conexiones();
 
-    cpu.pid = recibir_pid();
+    recibir_pid();
     solicitar_contexto();
 
     // Ciclo de la CPU (Fetch/Decode/Execute/Check Interrupt)
@@ -24,7 +24,7 @@ int main(int argc, char* argv[]) {
             cpu.syscall_ejecutada = false;
             log_debug(logger, "Desalojo por syscall");
             enviar_contexto();
-            cpu.pid = recibir_pid();
+            recibir_pid();
             solicitar_contexto();
         }
         else

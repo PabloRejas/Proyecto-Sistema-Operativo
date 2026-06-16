@@ -60,17 +60,16 @@ void crear_conexiones() {
 }
 
 
-uint32_t recibir_pid() {
+void recibir_pid() {
     log_debug(logger, "Pidiéndole el PID a KS");
     Paquete paquete;
     if (!esperar_paquete(&paquete, DEVOLVER_PID, cpu.socket_kernel_scheduler)) {
         log_error(logger, "Conexión con KS cerrada");
         exit(EXIT_FAILURE);
     }
-    uint32_t pid = buffer_leer_uint32(&paquete.payload);
+    cpu.pid = buffer_leer_uint32(&paquete.payload);
     liberar_paquete(&paquete);
     log_debug(logger, "PID recibido: %u", cpu.pid);
-    return pid;
 }
 
 void solicitar_contexto() {
@@ -184,7 +183,7 @@ void cpu_check_interrupt() {
     liberar_paquete(&paq);
 
     // ...por eso ahora hay que pedirle a KS un proceso de la cola READY
-    cpu.pid = recibir_pid();
+    recibir_pid();
     solicitar_contexto();
 }
 
