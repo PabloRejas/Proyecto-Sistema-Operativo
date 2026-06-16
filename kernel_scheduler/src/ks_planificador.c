@@ -87,7 +87,7 @@ void planificar_corto_plazo(void) {
         if(!proceso) break; //pensar que si READY esta vacio ya no tiene sentido seguir mirando las otras CPUs
 
         asignar_proceso_a_cpu(cpu->id_cpu, proceso);
-        iniciar_temporizador_quantum(cpu->id_cpu, proceso->pid); //<----- lucas(25/5): aca esta la clave, si es RR arranca el timer, peeeero si es FIFO no hace nada
+        iniciar_temporizador_quantum(cpu->id_cpu, proceso->pid, proceso->prioridad); //<----- lucas(25/5): aca esta la clave, si es RR arranca el timer, peeeero si es FIFO no hace nada
 
         Paquete paquete_envio_pid;
         crear_paquete(&paquete_envio_pid, DEVOLVER_PID);
@@ -138,10 +138,21 @@ static void *bucle_temporizador_quantum(void *arg){
     free(temporizador); //el free aca porq nadie mas tiene el puntero a este struct (es solo nuestro)
     return NULL;
 }
+
+//lucas(15/6):decide si ESTA cola usa quantum, osea RR global siempre, CMN depende del
+//algoritmo de la cola de la prioridad (QUEUES_ALGORITHMS), FIFO nunca obvio
+static bool cola_usa_rr(uint32_t prioridad){
+    if(strcmp(planificador_algoritmo, "RR") == 0) return true;
+    if(strcmp(planificador_algoritmo, "CMN") == 0){
+        if(prioridad >= cantidad_colas_cmn) return false;//prioridad fuera de rango
+        return strcmp(algoritmos_por_cola[prioridad], "RR") == 0;
+    }
+    return false;//FIFO xd
+}
 //lucas(25/5): la llama planificador_corto_plazo cuando hace READY -->EXEC solo arranca si es RR
 //(en FIFO no hay Q, asi q hacemos return temprano y listo)
-void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid){
-    if(strcmp(planificador_algoritmo, "RR") != 0) return; //FIFO ni se entera
+void iniciar_temporizador_quantum(uint32_t id_cpu, uint32_t pid, uint32_t prioridad){
+    if(!cola_usa_rr(prioridad)) return; //lucas(15/6(FIFO (o cola FIFO en CMN) no tiene quantum
 
     t_temporizador_quantum *temporizador = malloc(sizeof(t_temporizador_quantum));
     if(temporizador == NULL){
