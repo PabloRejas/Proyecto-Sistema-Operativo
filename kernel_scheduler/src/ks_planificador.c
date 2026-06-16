@@ -174,6 +174,8 @@ void desalojar_todas_las_cpus(void){
         Paquete paquete;
         crear_paquete(&paquete, FIN_QUANTUM);
         if(cpu->socket_interrupcion != -1){
+            t_proceso *p = proceso_en_exec(cpu->id_cpu);
+            if(p != NULL) buffer_agregar_uint32(&paquete.payload, p->pid);
             cpus_a_esperar++; //lucas(13/6): solo cuento la q REALMENTE desalojo
             enviar_paquete(cpu->socket_interrupcion, &paquete);
         }
