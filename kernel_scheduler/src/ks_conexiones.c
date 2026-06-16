@@ -168,6 +168,11 @@ while(1){
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
+            if(proceso == NULL){ //para el debug en si xd
+                log_warning(logger, "SYSCALL_IO pero el pid %u no estaba en EXEC", pid);
+                free(dispositivo);
+                break;
+            }
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
             iniciar_temporizador_suspension(proceso->pid);
@@ -186,6 +191,7 @@ while(1){
 
             mutex_init(nombre_mutex);
             free(nombre_mutex);
+            continuar_proceso_en_cpu(id_cpu, pid); //lucas(16/6):sigue en EXEC, le devuelvo el pid
             break;
         }
         case SYSCALL_MUTEX_LOCK: {
@@ -197,6 +203,11 @@ while(1){
             log_info(logger, "## (%u) - Solicito syscall: MUTEX_LOCK", pid);
 
             t_proceso *proceso = proceso_en_exec(id_cpu);
+            if(proceso == NULL){ //lucas: si no estaba en EXEC no sigo
+                log_warning(logger, "MUTEX_LOCK pero el pid %u no estaba en EXEC", pid);
+                free(nombre_mutex);
+                break;
+            }
             if(!mutex_lock(nombre_mutex, proceso)){
                 //lucas(26/5): si fue false, el mutex estaba TOMADO, mutex_lock ya encolo al proceso en mutex.expera
                 //nosotros lo sacamos de EXEC y lo pasamos  BLOCKED, cuando el dueño haga UNLOCK,
@@ -207,6 +218,8 @@ while(1){
                 cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
                 agregar_a_blocked(proceso);
                 iniciar_temporizador_suspension(proceso->pid);
+            } else {
+                continuar_proceso_en_cpu(id_cpu, proceso->pid);
             }
             // si fue true: mutex_lock le entrego el mutex al toque, el proceso sigue ejecutando, no hay q hacer nada xd
             free(nombre_mutex);
@@ -239,6 +252,7 @@ while(1){
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);
+            continuar_proceso_en_cpu(id_cpu, pid); //lucas(16/6):el q hizo UNLOCK sigue en EXEC, le devuelvo el pid
             break;
         }
         //lucas(26/5): el proceso termino, va a EXIT con motivo SUCCESS y le avisamos a KM q libere los segmentos (coff Pablo)
@@ -357,7 +371,6 @@ while(1){
             uint32_t pid_padre = buffer_leer_uint32(&paquete.payload);
             char *path_archivo = buffer_leer_string(&paquete.payload);
             uint32_t prioridad_hijo = buffer_leer_uint32(&paquete.payload);
-            (void)id_cpu;  //no lo uso porq el padre no se desaloja
         
             log_info(logger, "## (%u) - Solicito syscall: INIT_PROC", pid_padre);
             uint32_t nuevo_pid = obtener_proximo_pid(); //obtener_proximo_pid es atomico, no me pisan otros hilos
@@ -376,6 +389,10 @@ while(1){
             liberar_paquete(&paquete_crear_proceso);
         
             free(path_archivo);
+            //lucas(16/6): el padre NO cambia de estado, sigue en EXEC, pero la CPU igual se
+            //desalojo (me mando su contexto y me pide el proximo pid), asi q le devuelvo
+            //el MISMO pid del padre para q siga ejecutando en la instruccion sig xd
+            continuar_proceso_en_cpu(id_cpu, pid_padre);
             break;
         }
         case PEDIDO_DESALOJO_INTERRUPCION: {

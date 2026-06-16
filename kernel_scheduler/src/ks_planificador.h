@@ -34,4 +34,6 @@ void iniciar_temporizador_suspension(uint32_t pid);
 
 //lucas(6/6): la llama el case ESPACIO_LIBRE, ordena y des-suspende procesos de cola_susp_ready
 void intentar_desuspender_procesos(void);
+
+void continuar_proceso_en_cpu(int id_cpu, uint32_t pid);
 #endif

@@ -421,3 +421,17 @@ void intentar_desuspender_procesos(void){
     list_clean(cola_susp_ready);
     pthread_mutex_unlock(&mutex_susp_ready);
 }
+//~~~~~~~~
+//lucas(16/6): para no evitar repetir codigo la hago facil:
+void continuar_proceso_en_cpu(int id_cpu, uint32_t pid){
+    //lucas(16/6): el proceso hizo una syscall q NO bloquea (INIT_PROC, MUTEX_CREATE, etcc..),
+    //sigue en EXEC, pero la CPU igual se desalojo y me pide el proximo pid
+    //le devuelvo el MISMO pid para q siga ejecutando donde quedo asi de facil xd
+    t_cpu_info *cpu = cpu_info_por_id(id_cpu);
+    if(cpu == NULL) return;
+    Paquete paquete_envio_pid;
+    crear_paquete(&paquete_envio_pid, DEVOLVER_PID);
+    buffer_agregar_uint32(&paquete_envio_pid.payload, pid);
+    enviar_paquete(cpu->socket_datos, &paquete_envio_pid);
+    liberar_paquete(&paquete_envio_pid);
+}
