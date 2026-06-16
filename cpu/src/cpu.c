@@ -23,6 +23,9 @@ void inicializar_cpu(int argc, char **argv) {
     // Para organizar los múltiples archivos log de CPU en un único directorio
     crear_directorio(log_dir);
     iniciar_logger(log_file, log_name, cpu.config);
+
+    char *ms = config_get_string_value(cpu.config, "MILISEGUNDOS_POR_INSTRUCCION");
+    cpu.tiempo_usleep = ms ? strtoul(ms, 0, 10) * 1000u : 1000u*1000u;
 }
 
 void crear_conexiones() {

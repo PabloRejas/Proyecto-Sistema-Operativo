@@ -30,7 +30,7 @@ int main(int argc, char* argv[]) {
         else
             cpu_check_interrupt();
 
-        usleep(1000*1000);
+        usleep(cpu.tiempo_usleep);
     }
 
     log_destroy(logger);

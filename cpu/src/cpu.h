@@ -17,6 +17,7 @@ typedef struct {
         socket_kernel_memory,
         *sockets_memory_stick; // Un array dinámico? Una estructura de servidor
                                // multihilo como la que hice en mi tp anterior?
+    uint32_t tiempo_usleep;
     bool syscall_ejecutada;
 } CPU;
 
