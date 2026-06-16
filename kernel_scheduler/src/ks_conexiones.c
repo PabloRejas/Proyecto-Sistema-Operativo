@@ -265,14 +265,25 @@ while(1){
         La diferencia es q aca NO desalojo al proceso (no se bloquea), simplemente le delego el
         laburo a KM y el proceso sigue ejecutando. Si KM no tiene espacio contiguo, dispara
         PEDIDO_COMPACTACION q llega como otro paquete y ahi SII se delojan los CPUs*/
+        //lucas(15/6): una vez finalizada "vuelven a enviar el mismo proceso a la CPU que realizo la llamada"
         case SYSCALL_MEM_ALLOC: {
             uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             uint32_t id_segmento = buffer_leer_uint32(&paquete.payload);
             uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
-            (void)id_cpu; //no lo uso porq el proceso sigue ejecutando, no necesito sacar de exec
 
             log_info(logger, "## (%u) - Solicitó syscall: MEM_ALLOC", pid);
+            //lucas(15/6): saco de EXEC y guardo el id_cpu_origen en el PCB para la vuelta
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+            if(proceso == NULL){
+                log_warning(logger, "SYSCALL_MEM_ALLOC del pid %u pero no estaba en exec", pid);
+                break;
+            }
+            proceso->id_cpu_origen = (int32_t)id_cpu; //lucas(15/6):para la vuelta en RESPUESTA_SEGMENTO
+            cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
+            agregar_a_blocked(proceso);
             /*lucas(4/6): le delego al KM q cree el segmento, KM elige BEST o WORST por lo que vi segun
             ALLOCATION_STRATEGY del config, si no hay hueco contiguo y la suma alcanza, me manda 
             PEDIDO_COMPACTACION y reintenta despues xd*/
@@ -286,13 +297,21 @@ while(1){
             break;
         }
         case SYSCALL_MEM_FREE: {
+            //lucas(15/6):mismo patron q ALLOC: saco de EXEC, guardo id_cpu, mando a BLOCKED, delego al KM
             uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             uint32_t id_segmento = buffer_leer_uint32(&paquete.payload);
-            (void)id_cpu;  //tampoco lo uso, mismo motivo q ALLOC
 
             log_info(logger, "## (%u) - Solicitó syscall: MEM_FREE", pid);
-
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+            if(proceso == NULL){
+                log_warning(logger, "FREE sin proceso en exec - pid %u", pid); 
+                break; }
+            proceso->id_cpu_origen = (int32_t)id_cpu;
+            cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
+            agregar_a_blocked(proceso);
             //le delego al KM q elimine el segmento
             Paquete pedido;
             crear_paquete(&pedido, ELIMINAR_SEGMENTO);
@@ -503,6 +522,34 @@ void *atender_kernel_memory(void *sin_uso){
             //lucas(27/5): los procesos desalojados se ponen al principio de READY segun el TP
             replanificar_procesos_desalojados();
             break;
+        }
+        case RESPUESTA_SEGMENTO: {
+            uint32_t resultado = buffer_leer_uint32(&paquete.payload);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            t_proceso *proceso = sacar_de_blocked_por_pid(pid);
+            if(proceso == NULL){
+                log_warning(logger, "RESPUESTA_SEGMENTO de pid %u pero no esta en BLOCKED", pid);
+                break;
+            }
+            int32_t id_cpu_destino = proceso->id_cpu_origen;
+            proceso->id_cpu_origen = -1;
+        
+            if(resultado == 0){
+                asignar_proceso_a_cpu(id_cpu_destino, proceso);
+                t_cpu_info *cpu = cpu_info_por_id(id_cpu_destino);
+                if(cpu != NULL){
+                    Paquete envio;
+                    crear_paquete(&envio, DEVOLVER_PID);
+                    buffer_agregar_uint32(&envio.payload, proceso->pid);
+                    enviar_paquete(cpu->socket_datos, &envio);
+                    liberar_paquete(&envio);
+                }
+            log_info(logger, "el KM creo el segmento - pid %u, lo reenvio a la cpu %d", pid, id_cpu_destino);
+            } else {
+            log_warning(logger, "el KM no pudo crear el segmento - pid %u (resultado %u), finalizo el proceso", pid, resultado);
+            cambiar_estado_proceso(proceso, ESTADO_EXIT);
+    }
+    break;
         }
             default:
             log_warning(logger, "Operacion desconocida del KM %d", paquete.operacion);

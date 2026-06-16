@@ -22,6 +22,7 @@ typedef struct {
     uint32_t quantum_restante;
     char *path_instrucciones;
     time_t momento_suspension;
+    int32_t id_cpu_origen; //lucas(15/6): cuando el proceso se bloq por MEM_ALLOC/FREE necesito recordar q CPU lo pidio, asi cuando KM me responde puedo reenviarlo a la MISMA CPU (no a cualquiera)
 } t_proceso;
 
 t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad); //lucas: puntero para que sobreviva en el heap

@@ -168,9 +168,13 @@ void atender_cliente(int socket_descriptor) {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
                 bool ok = eliminar_segmento(pid, id_segmento);
+                uint32_t resultado = 0; //lucas(15/6): 0 = ok (es lo q espera el KS)
+                if(!ok) resultado = 1;//si fallo, 1 = error
                 Paquete respuesta;
-                respuesta.operacion = ok ? EXITO_MEM_FREE : ERROR_MEM_FREE;
+                respuesta.operacion = RESPUESTA_SEGMENTO;//lucas(15/6)mismo opcode q el alloc, asi el KS re-despacha igual xd
                 crear_buffer(&respuesta.payload);
+                buffer_agregar_uint32(&respuesta.payload, resultado);
+                buffer_agregar_uint32(&respuesta.payload, pid);
                 enviar_paquete(socket_descriptor, &respuesta);
                 destruir_buffer(&respuesta.payload);
                 break;
@@ -258,9 +262,11 @@ static void manejar_solicitud_alloc(int socket_cliente, Paquete* paquete){
 
     // Responder el resultado
     Paquete respuesta;
-    respuesta.operacion = resultado == ALLOC_OK ? ALLOC_OK : ALLOC_NOT_OK;
+    //respuesta.operacion = resultado == ALLOC_OK ? ALLOC_OK : ALLOC_NOT_OK;
+    respuesta.operacion = RESPUESTA_SEGMENTO;
     crear_buffer(&respuesta.payload);
     buffer_agregar_uint32(&respuesta.payload, resultado);
+    buffer_agregar_uint32(&respuesta.payload, pid);
     enviar_paquete(socket_cliente, &respuesta);
     destruir_buffer(&respuesta.payload);
 

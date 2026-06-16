@@ -13,6 +13,8 @@ t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad) {
     nuevo->estado = ESTADO_NEW; //por defecto
     nuevo->quantum_restante = 0;
     nuevo->momento_suspension = 0;
+    nuevo->path_instrucciones = NULL;
+    nuevo->id_cpu_origen = -1;
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     return nuevo;
 }
