@@ -2,7 +2,7 @@
 
 char *registros_a_string(const Registros *registros) {
     return
-        string_from_format("PC: %X EAX: %X EBX: %X ECX: %X EDX: %X SI: %X DI: %X",
+        string_from_format("PC: %u EAX: %u EBX: %u ECX: %u EDX: %u SI: %u DI: %u",
               registros->pc,
               registros->eax,
               registros->ebx,

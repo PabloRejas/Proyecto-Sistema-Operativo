@@ -27,8 +27,8 @@ typedef struct {
 
 } Registros;
 
-// Genera un string que informa el contenido de los registros. Debe liberarse
-// con free().
+// Genera un string que informa el contenido de los registros en decimal.
+// Debe liberarse con free().
 char *registros_a_string(const Registros *registros);
 
 // Muestra en los logs el contenido de los registros
