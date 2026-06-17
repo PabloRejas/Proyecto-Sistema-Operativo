@@ -9,6 +9,12 @@ void crear_buffer(Buffer *buffer) {
 void destruir_buffer(Buffer *buffer) {
     // free(NULL) no hace nada :D
     free(buffer->stream);
+
+    if (buffer->offset < buffer->size)
+        log_warning(logger,
+                "No se usó todo el contenido del paquete (offset=%u, size=%u)",
+                buffer->offset, buffer->size);
+
     // nombre engañoso, pone todo en 0
     crear_buffer(buffer);
 }
