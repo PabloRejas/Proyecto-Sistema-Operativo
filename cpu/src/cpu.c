@@ -1,7 +1,6 @@
 #include "cpu.h"
 #include "set_instrucciones.h"
 #include "cola_interrupciones.h"
-#include "mmu.h"
 
 CPU cpu = {};
 
@@ -51,10 +50,10 @@ void crear_conexiones() {
         log_error(logger, "El handshake con Kernel Memory falló");
         abort();
     }
-    mmu.segment_max_size = buffer_leer_uint32(&respuesta_km.payload);
+    cpu.segment_max_size = buffer_leer_uint32(&respuesta_km.payload);
     liberar_paquete(&respuesta_km);
 
-    log_debug(logger, "KM conectado - segment_max_size = %u", mmu.segment_max_size);
+    log_debug(logger, "KM conectado - segment_max_size = %u", cpu.segment_max_size);
 
 
     // KS recibe 2 handshake. El primero siempre es un HANDSHAKE_CPU y el
@@ -91,11 +90,25 @@ void solicitar_contexto() {
         exit(EXIT_FAILURE);
     }
 
-    // Deserializar el contexto de ejecución
+    // Deserializar el contexto de ejecución:
+
+    // Registros
     buffer_leer_registros(&paquete.payload, &cpu.registros);
+
+    // Tabla de segmentos
+    cpu.n_segmentos = buffer_leer_uint32(&paquete.payload);
+    cpu.segmentos = realloc(cpu.segmentos, sizeof(*cpu.segmentos)*cpu.n_segmentos);
+
+    for (uint32_t i = 0; i < cpu.n_segmentos; i++) {
+        cpu.segmentos[i].id = buffer_leer_uint32(&paquete.payload);
+        cpu.segmentos[i].base = buffer_leer_uint32(&paquete.payload);
+        cpu.segmentos[i].limite = buffer_leer_uint32(&paquete.payload);
+        log_debug(logger, "segmentos[%u]: id=%u, base=%u, limite=%u", i, cpu.segmentos[i].id, cpu.segmentos[i].base, cpu.segmentos[i].limite);
+    }
     liberar_paquete(&paquete);
+
     char *str_registros = registros_a_string(&cpu.registros);
-    log_debug(logger, "Contexto recibido: %s", str_registros);
+    log_debug(logger, "Contexto recibido: %s; %u segmento(s)", str_registros, cpu.n_segmentos);
     free(str_registros);
 }
 

@@ -1,4 +1,5 @@
 #include "set_instrucciones.h"
+#include "mmu.h"
 
 /*
  * Todas las funciones que empiecen en instruccion_ son instrucciones.
@@ -9,8 +10,8 @@
 void instruccion_noop(char **operandos) { }
 
 typedef enum {
-    REGISTRO_8,
-    REGISTRO_32
+    REGISTRO_8 = sizeof(uint8_t),
+    REGISTRO_32 = sizeof(uint32_t)
 } TamanioRegistro;
 
 static uint32_t leer_registro(void *registro, TamanioRegistro tamanio) {
@@ -112,21 +113,16 @@ void instruccion_sub(char **operandos) {
     operacion_binaria(operandos, RESTA);
 }
 
-// TODO (no hice las que acceden a memoria)
 void instruccion_mov_in(char **operandos) {
-
     TamanioRegistro tamanio_registro;
     void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
-    (void)registro_datos; //lucas(6/6): me tiraba warning por consola, lo silencie xd
-
-    if (tamanio_registro == REGISTRO_8) {
-
-    }
-    else {
-
-    }
+    mmu_leer_memoria(cpu.registros.si, registro_datos, tamanio_registro);
 }
-void instruccion_mov_out(char **operandos) { }
+void instruccion_mov_out(char **operandos) {
+    TamanioRegistro tamanio_registro;
+    const void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
+    mmu_escribir_memoria(cpu.registros.di, registro_datos, tamanio_registro);
+}
 void instruccion_jnz(char **operandos) {
 
     TamanioRegistro tamanio_registro;
@@ -136,7 +132,19 @@ void instruccion_jnz(char **operandos) {
     if (valor)
         escribir_registro(&cpu.registros.pc, REGISTRO_32, strtoul(operandos[1], NULL, 10));
 }
-void instruccion_copy_mem(char **operandos) { }
+void instruccion_copy_mem(char **operandos) {
+
+    uint32_t registro_tamanio; {
+        TamanioRegistro tamanio;
+        void *registro = buscar_registro(operandos[0], &tamanio);
+        registro_tamanio = leer_registro(registro, tamanio);
+    }
+
+    void *buffer = malloc(registro_tamanio);
+    mmu_leer_memoria(cpu.registros.si, buffer, registro_tamanio);
+    mmu_escribir_memoria(cpu.registros.di, buffer, registro_tamanio);
+    free(buffer);
+}
 
 
 /* ~~~~~~~~~~~~~~~~~~~~ SYSCALLS ~~~~~~~~~~~~~~~~~~~~ */
@@ -259,12 +267,12 @@ const EntradaTablaInstrucciones tabla_instrucciones[] = {
     // Instrucciones "normales"
     { "NOOP",     instruccion_noop },
     { "SET",      instruccion_set },
-    { "MOV_IN",   instruccion_mov_in }, // TODO
-    { "MOV_OUT",  instruccion_mov_out }, // TODO
+    { "MOV_IN",   instruccion_mov_in },
+    { "MOV_OUT",  instruccion_mov_out },
     { "SUM",      instruccion_sum },
     { "SUB",      instruccion_sub },
     { "JNZ",      instruccion_jnz },
-    { "COPY_MEM", instruccion_copy_mem }, // TODO
+    { "COPY_MEM", instruccion_copy_mem },
 
     // Instrucciones de syscall
     { "MUTEX_CREATE", syscall_mutex_create },
