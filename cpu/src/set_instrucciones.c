@@ -116,12 +116,16 @@ void instruccion_sub(char **operandos) {
 void instruccion_mov_in(char **operandos) {
     TamanioRegistro tamanio_registro;
     void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
+    mmu_sincronizar_memory_sticks();
     mmu_leer_memoria(cpu.registros.si, registro_datos, tamanio_registro);
+    liberar_mmu();
 }
 void instruccion_mov_out(char **operandos) {
     TamanioRegistro tamanio_registro;
     const void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
+    mmu_sincronizar_memory_sticks();
     mmu_escribir_memoria(cpu.registros.di, registro_datos, tamanio_registro);
+    liberar_mmu();
 }
 void instruccion_jnz(char **operandos) {
 
@@ -140,10 +144,12 @@ void instruccion_copy_mem(char **operandos) {
         registro_tamanio = leer_registro(registro, tamanio);
     }
 
+    mmu_sincronizar_memory_sticks();
     void *buffer = malloc(registro_tamanio);
     mmu_leer_memoria(cpu.registros.si, buffer, registro_tamanio);
     mmu_escribir_memoria(cpu.registros.di, buffer, registro_tamanio);
     free(buffer);
+    liberar_mmu();
 }
 
 

@@ -1,5 +1,12 @@
  #include "conexion.h"
 
+char *ip_a_string(uint32_t ip, char string[INET_ADDRSTRLEN]) {
+    struct sockaddr_in sa;
+    sa.sin_addr.s_addr = ip;
+    inet_ntop(AF_INET, &sa.sin_addr, string, INET_ADDRSTRLEN);
+    return string;
+}
+
 /*
  * Manejo de errores genérico para las conexiones
  *
@@ -53,7 +60,7 @@ int iniciar_servidor(const char *puerto){
     freeaddrinfo(direccion_servidor);
 
     assert(logger != NULL);
-    log_debug(logger, "Servidor escuchando en puerto %s\n", puerto);
+    log_debug(logger, "Servidor escuchando en puerto %s", puerto);
     return socket_servidor;
 }
 
@@ -62,6 +69,18 @@ int esperar_cliente(int socket_servidor) {
     if (socket_cliente == -1)
         perror("Error en accept()");
     return socket_cliente;
+}
+
+t_socket_e_ip esperar_cliente_con_ip(int socket_servidor) {
+    struct sockaddr_in direccion_ms;
+    socklen_t addrlen = sizeof(direccion_ms);
+    t_socket_e_ip cliente;
+
+    cliente.socket = accept(socket_servidor, (struct sockaddr*)&direccion_ms, &addrlen);
+    cliente.ip = direccion_ms.sin_addr.s_addr;
+    if (cliente.socket == -1)
+        perror("Error en accept()");
+    return cliente;
 }
 
 //-------------- Funciones de CLIENTE -----------------------------------

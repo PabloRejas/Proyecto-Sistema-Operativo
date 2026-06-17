@@ -30,9 +30,7 @@ typedef struct {
     int socket_kernel_scheduler,
         // Un hilo hace recv() y el otro hace send(). CREO que no necesita mutex
         socket_interrupciones,
-        socket_kernel_memory,
-        *sockets_memory_stick; // Un array dinámico? Una estructura de servidor
-                               // multihilo como la que hice en mi tp anterior?
+        socket_kernel_memory;
 
     uint32_t tiempo_usleep;
 

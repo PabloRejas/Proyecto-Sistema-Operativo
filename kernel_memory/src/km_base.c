@@ -166,13 +166,20 @@ void enviar_instruccion(int socket, Paquete* paquete) {
 
 //registro un memory stick en la lista de memory sticks del kernel memory, con su socket, su tamaño y 
 //su base global calculada a partir de los demás memory sticks ya registrados
-void registrar_memory_stick(int socket, uint32_t tamanio) {
+void registrar_memory_stick(int socket, uint32_t tamanio, uint32_t ip, char *puerto_escucha) {
     
     t_memory_stick* stick = malloc(sizeof(t_memory_stick));
 
     stick->socket = socket;
     stick->tamanio = tamanio;
-   
+    stick->memoria_asignada = NULL; // marcos(17/6): malloc?
+
+    // marcos(17/6): Necesito para la CPU saber a qué Memory Stick conectarme, y
+    //               para eso tengo que saber la ip y el puerto de cada uno por
+    //               separado. Tal vez incluso necesite que el MS me genere un
+    //               ID único para poder distinguirlo de los demás
+    stick->puerto_escucha = puerto_escucha;
+    stick->ip = ip;
     
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
 
@@ -180,6 +187,7 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     
 
     pthread_mutex_lock(&mutex_memoria);
+    // marcos(17/6): yo hubiera creado un static uint32_t base_global = 0; y luego ir sumándole la base pero ya fue xd
     stick->base_global = calcular_base_global(tamanio);
     hueco->base = stick->base_global;
     //añado el hueco a la lista de huecos de memoria disponibles y la lista de Memory Sticks registrados en el Kernel Memory
@@ -191,8 +199,10 @@ void registrar_memory_stick(int socket, uint32_t tamanio) {
     pthread_mutex_unlock(&mutex_memoria);
    
     log_info(logger, "## Memory Stick de %u bytes Conectada", tamanio);
-    
-    log_debug(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u", tamanio, stick->base_global);
+
+    char string_ip[INET_ADDRSTRLEN];
+    log_debug(logger,"## Memory Stick registrado - Tamanio: %u - Base: %u - Dirección: %s:%s",
+                     tamanio, stick->base_global, ip_a_string(ip, string_ip), puerto_escucha);
 }
 
 
@@ -1097,7 +1107,10 @@ void destruir_memory_stick(void* stick) {
     t_memory_stick* memory_stick = (t_memory_stick*) stick;
 
     //libera la memoria asignada al Memory Stick
-    free(memory_stick->memoria_asignada);
+    free(memory_stick->memoria_asignada); // marcos(17/6): BUG: nunca se le hace malloc() a esto :O
+                                          //               PD: ¿realmente necesita guardar esto?
+                                          //                   ¿no es responsabilidad del MS guardar los datos de memoria?
+                                          //                   ¿o esto es para otra cosa?
     free(memory_stick);
 }
 

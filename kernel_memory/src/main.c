@@ -18,24 +18,24 @@ int main(int argc, char *argv[]) {
 
     //valdrà 1 cuando el programa se ejecute, y se pondrà a 0 cuando se reciba la señal de Ctrl+C. En ese momento el while no iterarà mas y se procederà a liberar la memoria.
     while (*ejecutando) {       
-    int socket_cliente = esperar_cliente(socket_servidor);
+        t_socket_e_ip cliente = esperar_cliente_con_ip(socket_servidor);
     
         // Si el socket_cliente es -1, puede ser por un error o porque se recibió SIGINT y se cerró el socket servidor para desbloquear el accept(). En ese caso, verificamos la flag de ejecución para decidir si salimos del loop o seguimos esperando clientes.
-        if (socket_cliente == -1) {
+        if (cliente.socket == -1) {
         // Si ejecutando es 0, el -1 vino del close() en manejador_sigint,
             if (!*ejecutando) break;
        
         continue;
         }
 
-        int* socket_cliente_dinamico = malloc(sizeof(int));
-        *socket_cliente_dinamico = socket_cliente;
+        t_socket_e_ip* cliente_dinamico = malloc(sizeof(t_socket_e_ip));
+        *cliente_dinamico = cliente;
 
         pthread_t thread;
-        if (pthread_create(&thread, NULL, thread_atender_cliente, socket_cliente_dinamico) != 0) {
+        if (pthread_create(&thread, NULL, thread_atender_cliente, cliente_dinamico) != 0) {
             log_error(logger, "Error al crear thread para cliente");
-            close(socket_cliente);
-            free(socket_cliente_dinamico);
+            close(cliente.socket);
+            free(cliente_dinamico);
             continue;
         }
         pthread_detach(thread);

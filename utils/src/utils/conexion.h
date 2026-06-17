@@ -82,6 +82,8 @@ typedef enum{
 
     PEDIDO_DESALOJO_INTERRUPCION, // marcos(14/6): cuando CPU procesa una interrupción,
                                   // le devuelve a KS el PID con el motivo de la interrupción
+
+    LISTAR_MEMORY_STICKS, // Al traducir una dirección lógica, CPU debe conocer los Memory Sticks que están conectados en ese momento
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
@@ -96,9 +98,19 @@ void crear_paquete(Paquete *paquete, op_code operacion);
 // Libera toda la memoria dinámica del paquete, excepto los datos deserializados
 void liberar_paquete(Paquete *paquete);
 
+// Funciones helper de redes
+char *ip_a_string(uint32_t ip, char string[INET_ADDRSTRLEN]);
+
+
 // Funciones de SERVIDOR
 int iniciar_servidor(const char *puerto);
 int esperar_cliente(int socket_servidor);
+// esperar_cliente pero extendida
+typedef struct {
+    int socket;
+    uint32_t ip;
+} t_socket_e_ip;
+t_socket_e_ip esperar_cliente_con_ip(int socket_servidor);
 
 //Funciones de CLIENTE
 int crear_conexion(const char *ip, const char *puerto);

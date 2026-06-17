@@ -27,11 +27,11 @@ int main(int argc, char* argv[]) {
 
     ms_iniciar_servidor(memory_stick);
 
-    // Conectar al Kernel Memory enviando el tamaño del stick
+    // Conectar al Kernel Memory enviando el tamaño del stick y el puerto de escucha
     Paquete paquete;
     crear_paquete(&paquete, HANDSHAKE_MS);
     buffer_agregar_uint32(&paquete.payload, memory_stick->tamanio_stick);
-    
+    buffer_agregar_string(&paquete.payload, memory_stick->puerto_escucha);
     memory_stick->socket_cliente = conectar_modulo_con_paquete(&paquete, config, "KERNEL_MEMORY");
 
     log_info(logger, "## Conectado a Kernel Memory"); // log obligatorio
