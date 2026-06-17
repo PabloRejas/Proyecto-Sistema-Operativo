@@ -23,7 +23,8 @@ void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
         log_error(logger, "Error en fseek");
         return;
     }
-     //escribo
+     //escribo el tamaño del bloque y lo guardo en el archivo
+
     if (fwrite(info, tamanio_bloque, 1, archivo) != 1) {
         log_error(logger, "Error escribiendo bloque %u", bloque);
         return;

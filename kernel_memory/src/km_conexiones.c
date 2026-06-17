@@ -6,7 +6,7 @@ static void manejar_escritura(int socket_cliente, Paquete* paquete);
 
 //guardo el socket del kernel scheduler para poder avisarle luego que se dispone de mas memoria 
 int socket_kernel_scheduler = -1;
-int socket_swap;
+int socket_swap = -1;
 
 void atender_cliente(t_socket_e_ip cliente) {
 
@@ -57,16 +57,28 @@ void atender_cliente(t_socket_e_ip cliente) {
             enviar_handshake(cliente.socket,HANDSHAKE_OK);
             break;
         case HANDSHAKE_SWAP:
-
-            tamanio_bloque = buffer_leer_uint32(&handshake.payload);
+            tamanio_bloque     = buffer_leer_uint32(&handshake.payload);
             tamanio_swap_total = buffer_leer_uint32(&handshake.payload);
+            socket_swap        = cliente.socket;
 
-            socket_swap = cliente.socket;
+            // cantidad de bloques = bits necesarios
+            // size en bytes para el bitarray = ceil(cantidad_bloques / 8)
+            uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
+            uint32_t bytes_bitmap = (cantidad_bloques + 7) / 8; // ceil division
 
-            log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u y Tamaño total: %u", tamanio_bloque, tamanio_swap_total);
+            pthread_mutex_lock(&mutex_bitmap_swap);
+            if (bitmap_swap != NULL) bitarray_destroy(bitmap_swap);
+
+            // Reservar el buffer de chars y pasarselo al bitarray
+            char* buffer_bitmap = calloc(bytes_bitmap, sizeof(char)); // calloc para inicializar en 0
+            bitmap_swap = bitarray_create(buffer_bitmap, bytes_bitmap);
+
+            pthread_mutex_unlock(&mutex_bitmap_swap);
+
+            log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u - Tamaño total: %u - Bloques: %u",
+                    tamanio_bloque, tamanio_swap_total, cantidad_bloques);
             enviar_handshake(cliente.socket,HANDSHAKE_OK);
             break;
-
         default:
             log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
             liberar_paquete(&handshake);

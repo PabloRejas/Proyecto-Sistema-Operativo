@@ -61,4 +61,10 @@ void inicializar_estructuras(void) {
     memory_sticks = list_create();
     t_hueco_de_memorias = list_create();
     memoria_total = 0;
+
+    // El bitmap se crea cuando se conecta el Swap y se conoce su tamaño,
+    // por eso arranca en NULL y se inicializa en el handshake del Swap.
+    bitmap_swap = NULL;
+    tamanio_bloque = 0;
+    tamanio_swap_total = 0;
 }

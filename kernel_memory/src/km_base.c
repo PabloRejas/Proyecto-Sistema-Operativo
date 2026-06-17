@@ -616,6 +616,7 @@ void suspender_proceso(uint32_t pid){
     }
 
     log_info(logger,"## Proceso %u suspendido", pid);
+    
 }
 // Desasigna el segmento de memoria física, lo marca como en SWAP y le asigna bloques libres de swap para almacenar su contenido
 void suspender_segmento(t_segmento* segmento)
@@ -650,6 +651,7 @@ void suspender_segmento(t_segmento* segmento)
         }
 
         list_add(segmento->bloques_swap, bloque);
+        log_debug(logger, "## [SWAP OUT] Segmento %u → bloque %u (%u bytes) desplazamiento=%u", segmento->id_segmento, bloque->numero_bloque, bloque->tamanio, desplazamiento);
 
         enviar_bloque_a_swap(bloque_libre,segmento->base + desplazamiento,bloque->tamanio);
 
@@ -658,38 +660,32 @@ void suspender_segmento(t_segmento* segmento)
     }
 
     segmento->en_swap = true;
-
+    
     liberar_segmento_fisico(segmento);
 }
 
 //Copia bytes_a_copiar bytes de memoria física y escribilos en el bloque bloque_libre de SWAP.
-void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_logica, uint32_t cantidad_bytes){
-
-    t_memory_stick* stick =buscar_stick(direccion_logica);
-
-    uint32_t base_local = direccion_logica -stick->base_global;
-
-    void* datos = stick->memoria_asignada + base_local;
+void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_fisica, uint32_t cantidad_bytes) {
+    // Lee los datos del MS usando la direccion fisica global
+    bool error = false;
+    void* datos = leer_memoria(0, direccion_fisica, cantidad_bytes, &error);
+    if (error || datos == NULL) {
+        log_error(logger, "Error leyendo datos para enviar a swap: dir_fisica=%u", direccion_fisica);
+        return;
+    }
 
     Paquete paquete;
-
-    paquete.operacion  = ESCRIBIR_BLOQUE_SWAP;
-
+    paquete.operacion = ESCRIBIR_BLOQUE_SWAP;
     crear_buffer(&paquete.payload);
-
-    buffer_agregar_uint32(&paquete.payload,numero_bloque);
-
-    buffer_agregar_uint32(&paquete.payload,cantidad_bytes);
-
-    buffer_agregar(&paquete.payload,datos,cantidad_bytes);
-
-    enviar_paquete(socket_swap,&paquete);
-
+    buffer_agregar_uint32(&paquete.payload, numero_bloque);
+    buffer_agregar_uint32(&paquete.payload, cantidad_bytes);
+    buffer_agregar(&paquete.payload, datos, cantidad_bytes);
+    enviar_paquete(socket_swap, &paquete);
     destruir_buffer(&paquete.payload);
-
     recibir_ok_swap();
-}
 
+    free(datos);
+}
 // Desuspende un proceso, restaurando sus segmentos desde el SWAP
 void desuspender_proceso(uint32_t pid){
     char* key = string_itoa(pid);
@@ -742,54 +738,43 @@ void restaurar_segmento(t_segmento* segmento)
     segmento->bloques_swap = NULL;
     segmento->en_swap = false;
 }
-// Copia cantidad_bytes bytes del bloque bloque_libre de SWAP y escribe en memoria física a partir de la direccion_logica.
-void recuperar_bloque_de_swap(uint32_t numero_bloque,uint32_t direccion_logica,uint32_t cantidad_bytes)
-{
+// Copia cantidad_bytes bytes del bloque bloque_libre de SWAP y escribe en memoria física a partir de la direccion_fisica.
+void recuperar_bloque_de_swap(uint32_t numero_bloque, uint32_t direccion_fisica, uint32_t cantidad_bytes) {
+    // Pedir el bloque al Swap
     Paquete paquete;
-
     paquete.operacion = LEER_BLOQUE_SWAP;
-
     crear_buffer(&paquete.payload);
-
     buffer_agregar_uint32(&paquete.payload, numero_bloque);
-    buffer_agregar_uint32(&paquete.payload, cantidad_bytes); 
-    enviar_paquete(socket_swap,&paquete);
-
+    buffer_agregar_uint32(&paquete.payload, cantidad_bytes);
+    enviar_paquete(socket_swap, &paquete);
     destruir_buffer(&paquete.payload);
 
+    // Recibir los datos del Swap
     Paquete respuesta;
-
-    recibir_paquete(socket_swap,&respuesta);
-
+    recibir_paquete(socket_swap, &respuesta);
     void* datos = malloc(cantidad_bytes);
-
-    buffer_leer(&respuesta.payload,datos,cantidad_bytes);
-
+    buffer_leer(&respuesta.payload, datos, cantidad_bytes);
     destruir_buffer(&respuesta.payload);
 
-    t_memory_stick* stick =buscar_stick(direccion_logica);
-
-    uint32_t base_local =direccion_logica -stick->base_global;
-
-    memcpy(stick->memoria_asignada +base_local, datos ,cantidad_bytes);
-
+    // Escribir los datos en el MS por socket usando la direccion fisica global
+    escribir_memoria(0, direccion_fisica, datos, cantidad_bytes);
     free(datos);
 }
-
 // busco un bloque libre en el bitmap de swap, si encuentro uno lo marco como ocupado y retorno su numero, sino retorno false indicando que no hay bloques libres
 bool obtener_bloque_swap_libre(uint32_t* numero_bloque) {
-
     pthread_mutex_lock(&mutex_bitmap_swap);
 
-    uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
+    if (bitmap_swap == NULL) {
+        log_error(logger, "SWAP no conectado, no hay bitmap disponible");
+        pthread_mutex_unlock(&mutex_bitmap_swap);
+        return false;
+    }
 
+    uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
     for (uint32_t i = 0; i < cantidad_bloques; i++) {
         if (!bitarray_test_bit(bitmap_swap, i)) {
-
             bitarray_set_bit(bitmap_swap, i);
-
             *numero_bloque = i;
-
             pthread_mutex_unlock(&mutex_bitmap_swap);
             return true;
         }
@@ -911,6 +896,8 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
         buffer_agregar_uint32(&peticion.payload, dir_local);
         buffer_agregar_uint32(&peticion.payload, a_escribir);
         buffer_agregar(&peticion.payload, (uint8_t*)bytes_a_escribir + bytes_escritos, a_escribir);
+
+        log_debug(logger, "## [ESCRITURA EN MEMORY STICK] direccion_en_stick=%u bytes=%u socket_stick=%d",dir_local, a_escribir, stick->socket);
         enviar_paquete(stick->socket, &peticion);
         liberar_paquete(&peticion);
 
@@ -990,6 +977,8 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
         crear_paquete(&peticion, OP_LEER_MEMORY_STICK);
         buffer_agregar_uint32(&peticion.payload, dir_local);
         buffer_agregar_uint32(&peticion.payload, a_leer);
+
+        log_debug(logger, "## [LECTURA EN MEMORY STICK] direccion_en_stick=%u bytes=%u socket_stick=%d",dir_local, a_leer, stick->socket);
         enviar_paquete(stick->socket, &peticion);
         liberar_paquete(&peticion);
 
@@ -1014,7 +1003,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
 void liberar_instruccion(void* instruccion){
     free(instruccion);
 }
-
+//libera toda la memoria ocupada por un proceso, incluyendo sus segmentos en memoria física y bloques en swap, y lo elimina del diccionario de procesos
 void finalizar_proceso(uint32_t pid) {
     char* key = string_itoa(pid);
 
@@ -1049,6 +1038,8 @@ void finalizar_proceso(uint32_t pid) {
             }
             list_destroy_and_destroy_elements(seg->bloques_swap, free);
         }
+        
+       
         free(seg);
     }
     list_destroy(tabla);

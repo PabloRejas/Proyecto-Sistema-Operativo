@@ -47,7 +47,12 @@ int main(int argc, char *argv[]) {
     liberar_procesos();
     list_destroy_and_destroy_elements(memory_sticks, destruir_memory_stick);
     list_destroy_and_destroy_elements(t_hueco_de_memorias, free);
-    if (bitmap_swap != NULL) bitarray_destroy(bitmap_swap);
+    if (bitmap_swap != NULL) {
+    // bitarray_destroy libera el struct pero no el buffer interno
+    // para estar seguros liberamos el buffer que creamos con calloc
+    free(bitmap_swap->bitarray); // el campo interno donde guarda los bits
+    bitarray_destroy(bitmap_swap);
+    }
     log_destroy(logger);
     config_destroy(config);
     

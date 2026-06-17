@@ -141,12 +141,15 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
 //elimino un segmento de un proceso dado su PID y el ID del segmento a eliminar, lo elimino de la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
 bool eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 
+//libera el espacio físico ocupado por un segmento y genera el hueco correspondiente, además de eliminar el segmento de la tabla de segmentos del proceso
 void liberar_segmento_fisico(t_segmento* segmento);
 
 //Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
 
 //-----------------FUNCIONES PARA LA COMPACTACION------------------------//
+
+//realiza la compactacion de memoria, moviendo los segmentos para que queden contiguos y consolidando los huecos de memoria resultantes, actualizando las bases globales de los segmentos movidos y la lista de huecos de memoria disponibles
 void realizar_compactacion(void);
 
 //-----------FUNCIONES DE SWAPPING Y MANEJO DE MEMORIA VIRTUAL---------------//
@@ -163,10 +166,10 @@ void suspender_segmento(t_segmento* segmento);
 void restaurar_segmento(t_segmento* segmento);
 
 // Envía una cantidad de bytes desde memoria principal hacia un bloque de SWAP.
-void enviar_bloque_a_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
+void enviar_bloque_a_swap(uint32_t bloque, uint32_t direccion_fisica, uint32_t bytes);
 
 // Recupera una cantidad de bytes desde un bloque de SWAP hacia memoria principal.
-void recuperar_bloque_de_swap(uint32_t bloque, uint32_t direccion, uint32_t bytes);
+void recuperar_bloque_de_swap(uint32_t bloque, uint32_t direccion_fisica, uint32_t bytes);
 
 // Libera el espacio físico ocupado por un segmento y genera el hueco correspondiente.
 void liberar_segmento_fisico(t_segmento* segmento);
@@ -183,10 +186,13 @@ void recibir_ok_swap(void);
 // Busca un bloque libre en el bitmap de SWAP, lo reserva 
 bool obtener_bloque_swap_libre(uint32_t* numero_bloque);
 
+// Busca un hueco de memoria disponible que pueda alojar un segmento del tamaño solicitado, utilizando la estrategia de asignación configurada (Best Fit o Worst Fit).
 t_hueco_de_memoria* buscar_hueco(uint32_t tamanio);
 
+//elimina un hueco de memoria de la lista de huecos disponibles, dado su base y tamaño, y lo libera para que pueda ser asignado a un segmento o a un nuevo Memory Stick
 void eliminar_hueco(t_hueco_de_memoria* hueco);
 
+//libera toda la memoria ocupada por un proceso, incluyendo sus segmentos en memoria física y bloques en swap, y lo elimina del diccionario de procesos
 void finalizar_proceso(uint32_t pid) ;
 
 void desregistrar_memory_stick(int socket_descriptor);
