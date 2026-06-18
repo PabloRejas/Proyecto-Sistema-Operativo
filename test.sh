@@ -6,7 +6,7 @@
 # (y que se puedan conectar entre ellos)
 
 # Por defecto, se ejecuta solo 1 CPU. Se pueden agregar más CPUs ejecutando esto como:
-#    N_CPUS=[número] ./test.sh
+#    N_CPUS=[número] ./test.sh [path proceso inicial]
 
 # Array de los procesos hijos que esta shell genera
 declare -a procesos_hijos
@@ -67,14 +67,21 @@ ejecutar kernel_memory
 # ya que todos dependen de kernel_memory
 sleep 0.5
 
+# Lee el primer parámetro de consola ($1)
+if [[ $1 != "" ]] ; then
+    SCRIPT=../"$1"
+else
+    SCRIPT=../scripts/MEMORIA_PRE_0.prc
+fi
+
 # Y repetir...
-ejecutar kernel_scheduler ../scripts/MEMORIA_PRE_0.prc
+ejecutar kernel_scheduler "$SCRIPT"
 #Agrego esto aca comentado porque localmente tengo las pruebas dentro de la carpeta del repositorio
 #ejecutar kernel_scheduler ../plug-n-pray-pruebas/MEMORIA_PRE_0.prc
 
 sleep 0.5
 
-ejecutar memory_stick 1024
+ejecutar memory_stick 4
 ejecutar memory_stick 1024
 sleep 0.5
 
