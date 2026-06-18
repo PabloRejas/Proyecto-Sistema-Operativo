@@ -50,22 +50,16 @@ typedef struct {
 static uint32_t nro_memory_sticks;
 static MemoryStick *memory_sticks = NULL;
 
-// Se supone que llegan ya ordenados desde KM, pero por las dudas hacemos una validación aunque sea :D
-//
-// Me sirve que estén ordenados para facilitar la división de una operación de lectura/escritura.
-static void ordenar_memory_sticks() {
-    // Bubblesort
-    bool ordenado;
-    do {
-        ordenado = true;
-        for (uint32_t i = 0; i < nro_memory_sticks-1; i++)
-            if (memory_sticks[i].base > memory_sticks[i+1].base) {
-                ordenado = false;
-                MemoryStick tmp = memory_sticks[i];
-                memory_sticks[i] = memory_sticks[i+1];
-                memory_sticks[i+1] = tmp;
-            }
-    } while (!ordenado);
+// Para pasarle a qsort()
+static int ordenamiento_memory_stick(const void *a, const void *b) {
+    uint32_t base_a = ((MemoryStick*)a)->base;
+    uint32_t base_b = ((MemoryStick*)b)->base;
+
+    if (base_a < base_b)
+        return -1;
+    if (base_a == base_b)
+        return 0;
+    return 1;
 }
 void mmu_sincronizar_memory_sticks() {
     log_debug(logger, "Pidiendo LISTAR_MEMORY_STICKS a KM");
@@ -86,7 +80,12 @@ void mmu_sincronizar_memory_sticks() {
         memory_sticks[stick].ip      = buffer_leer_uint32(&paq.payload);
         memory_sticks[stick].puerto  = buffer_leer_string(&paq.payload);
     }
-    ordenar_memory_sticks();
+    // Ordenar Memory Sticks en orden ascendente de direcciones base.
+    //
+    // Se supone que llegan ya ordenados desde KM, pero por las dudas hacemos una validación aunque sea :D
+    //
+    // Me sirve que estén ordenados para facilitar la división de una operación de lectura/escritura.
+    qsort(memory_sticks, nro_memory_sticks, sizeof(MemoryStick), ordenamiento_memory_stick);
 }
 
 void liberar_mmu() {
