@@ -55,8 +55,9 @@ static MemoryStick *memory_sticks = NULL;
 // Me sirve que estén ordenados para facilitar la división de una operación de lectura/escritura.
 static void ordenar_memory_sticks() {
     // Bubblesort
-    bool ordenado = true;
-    do
+    bool ordenado;
+    do {
+        ordenado = true;
         for (uint32_t i = 0; i < nro_memory_sticks-1; i++)
             if (memory_sticks[i].base > memory_sticks[i+1].base) {
                 ordenado = false;
@@ -64,7 +65,7 @@ static void ordenar_memory_sticks() {
                 memory_sticks[i] = memory_sticks[i+1];
                 memory_sticks[i+1] = tmp;
             }
-    while (!ordenado);
+    } while (!ordenado);
 }
 void mmu_sincronizar_memory_sticks() {
     log_debug(logger, "Pidiendo LISTAR_MEMORY_STICKS a KM");
