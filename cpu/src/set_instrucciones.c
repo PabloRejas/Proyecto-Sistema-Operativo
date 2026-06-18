@@ -122,7 +122,7 @@ void instruccion_mov_in(char **operandos) {
 }
 void instruccion_mov_out(char **operandos) {
     TamanioRegistro tamanio_registro;
-    const void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
+    void *registro_datos = buscar_registro(operandos[0], &tamanio_registro);
     mmu_sincronizar_memory_sticks();
     mmu_escribir_memoria(cpu.registros.di, registro_datos, tamanio_registro);
     liberar_mmu();
