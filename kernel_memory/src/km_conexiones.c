@@ -8,6 +8,15 @@ static void manejar_escritura(int socket_cliente, Paquete* paquete);
 int socket_kernel_scheduler = -1;
 int socket_swap = -1;
 
+uint32_t puerto_escucha_memory_stick_siguiente;
+// Debe sincronizarse porque hay varios hilos atendiendo clientes y puede darse un race condition
+static uint32_t nuevo_puerto_para_memory_stick() {
+    static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+    pthread_mutex_lock(&mutex);
+    uint32_t puerto = puerto_escucha_memory_stick_siguiente++;
+    pthread_mutex_unlock(&mutex);
+    return puerto;
+}
 void atender_cliente(t_socket_e_ip cliente) {
 
     bool es_memory_stick = false; //es una variable q indica si el cliente que se conectó es un Memory Stick, para saber si tengo que avisar al KS en caso de desconexión
@@ -42,7 +51,37 @@ void atender_cliente(t_socket_e_ip cliente) {
             es_memory_stick = true; 
             //recibo la memoria del Memory Stick que se conectò
             uint32_t tamanio = buffer_leer_uint32(&handshake.payload);
-            char *puerto_escucha = buffer_leer_string(&handshake.payload);
+            char *puerto_escucha = NULL;
+
+            // marcos(18/6): ALGORITMO DE ASIGNACIÓN DE PUERTOS PARA LOS MEMORY STICK:
+            //
+            // MS debe elegir un puerto de escucha libre para que CPU se conecte a él.
+            // Si cada MS tiene un puerto distinto, las CPUs pueden elegir al MS en específico que necesitan para pedirle información,
+            // cosa que no pasa si todos los puertos son iguales (porque se conectaría a uno random del conjunto).
+            while (1) {
+                Paquete respuesta = { HANDSHAKE_OK };
+                // marcos: un truco sucio :p (para poder reutilizar el buffer al cambiar el puerto)
+                uint32_t puerto = nuevo_puerto_para_memory_stick();
+                respuesta.payload.stream = &puerto;
+                respuesta.payload.size = sizeof(puerto);
+                enviar_paquete(cliente.socket, &respuesta);
+
+                // Validar que el MS pudo bind()'ear el socket en ese puerto de escucha.
+                // Si no pudo, le asignamos otro número hasta que pueda
+                Paquete validacion;
+                recibir_paquete(cliente.socket, &validacion);
+
+                if (validacion.operacion == HANDSHAKE_MS_PUERTO_OK) {
+                    puerto_escucha = string_from_format("%u", puerto);
+                    break;
+                }
+                if (validacion.operacion != HANDSHAKE_MS_PUERTO_ERROR) {
+                    log_warning(logger,
+                            "Se esperaba la respuesta de MS pero se recibió el código %i",
+                            validacion.operacion);
+                    break;
+                }
+            }
 
             //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
             registrar_memory_stick(cliente.socket, tamanio, cliente.ip, puerto_escucha);
@@ -54,7 +93,6 @@ void atender_cliente(t_socket_e_ip cliente) {
                 log_warning(logger, "## KS no conectado aun, se avisara cuando se conecte");
             }
 
-            enviar_handshake(cliente.socket,HANDSHAKE_OK);
             break;
         case HANDSHAKE_SWAP:
             tamanio_bloque     = buffer_leer_uint32(&handshake.payload);

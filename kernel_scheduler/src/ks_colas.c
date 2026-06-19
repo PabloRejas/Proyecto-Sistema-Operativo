@@ -121,7 +121,8 @@ void registrar_cpu(int id_cpu, int socket_datos){
     }
     info->id_cpu = id_cpu;
     info->socket_datos = socket_datos;
-    info->socket_interrupcion = -1;
+    info->socket_interrupcion = -1; // BUG: un proceso puede recibir FIN_QUANTUM antes de que esté listo el socket_interrupcion (si no me equivoco)
+                                    // Tal vez se podría solucionar esperando a que CPU le avise a KS que empezó a ejecutar el proceso que recibió (una confirmación de que se recibió el proceso)
     list_add(cpus_conectadas, info);//guardamos el pntero
     pthread_mutex_unlock(&mutex_cpus_conectadas);
 }

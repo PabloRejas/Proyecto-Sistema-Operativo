@@ -40,7 +40,8 @@ void inicializar_kernel_memory(void) {
     algoritmo_asignacion = config_get_string_value(config, "ALLOCATION_STRATEGY");
     retardo_instruccion = config_get_int_value(config, "INSTRUCTION_DELAY");
     retardo_compactacion = config_get_int_value(config, "COMPACTION_DELAY");
-    
+    puerto_escucha_memory_stick_siguiente = config_get_long_value(config, "PUERTO_ESCUCHA_INICIAL_MEMORY_STICK");
+
     if(strcmp(enviroment_config, "TEST") == 0) {
         path_base_scripts = strdup(".");
     } else {

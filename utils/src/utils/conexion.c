@@ -13,18 +13,27 @@ char *ip_a_string(uint32_t ip, char string[INET_ADDRSTRLEN]) {
  * funcion: función que dio error
  * donde: dónde se llamó a la función que dio error. Se puede usar __FUNCTION__
  */
-static void finalizar_con_error(const char *funcion, const char *donde, const char *puerto) {
+static int informar_error_servidor(const char *funcion, const char *donde, const char *puerto) {
     assert(logger != NULL);
 
     log_error(
         logger, "ERROR %s en %s: %s [puerto=%s]",
         funcion, donde, strerror(errno), puerto
     );
-    exit(EXIT_FAILURE);
+    return EXIT_FAILURE; // Para llamar a exit() en una línea
 }
 
 //----------- Funciones de SERVIDOR -----------------------------
 int iniciar_servidor(const char *puerto){
+    int socket = intentar_iniciar_servidor(puerto);
+    if (socket == -1)
+        exit(EXIT_FAILURE);
+    return socket;
+}
+int intentar_iniciar_servidor(const char *puerto) {
+
+    const char *mensaje_error = NULL;
+    int socket_servidor = -1;
 
     struct addrinfo hints = {0}, *direccion_servidor;
     hints.ai_family = AF_INET;
@@ -32,16 +41,20 @@ int iniciar_servidor(const char *puerto){
     hints.ai_flags = AI_PASSIVE;
 
     int error = getaddrinfo(NULL, puerto, &hints, &direccion_servidor);
-    if (error != 0)
-        finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
+    if (error != 0) {
+        mensaje_error = "getaddrinfo";
+        goto limpieza_y_error;
+    }
 
-    int socket_servidor = socket(
+    socket_servidor = socket(
         direccion_servidor->ai_family, 
         direccion_servidor->ai_socktype, 
         direccion_servidor->ai_protocol
     );
-    if (socket_servidor == -1)
-        finalizar_con_error("socket", __FUNCTION__, puerto);
+    if (socket_servidor == -1) {
+        mensaje_error = "socket";
+        goto limpieza_y_error;
+    }
 
     // Asociamos el Socket a un puerto
     int opcion_reutilizar = 1;
@@ -50,19 +63,30 @@ int iniciar_servidor(const char *puerto){
 
     // Escuchamos las conexiones entrantes
     error = bind(socket_servidor, direccion_servidor->ai_addr, direccion_servidor->ai_addrlen);
-    if(error != 0)
-        finalizar_con_error("bind", __FUNCTION__, puerto);
+    if(error != 0) {
+        mensaje_error = "bind";
+        goto limpieza_y_error;
+    }
 
     error = listen(socket_servidor, SOMAXCONN);
-    if(error != 0)
-        finalizar_con_error("listen", __FUNCTION__, puerto);
+    if(error != 0) {
+        mensaje_error = "listen";
+        goto limpieza_y_error;
+    }
 
     freeaddrinfo(direccion_servidor);
 
     assert(logger != NULL);
     log_debug(logger, "Servidor escuchando en puerto %s", puerto);
     return socket_servidor;
+limpieza_y_error:
+    informar_error_servidor(mensaje_error, __FUNCTION__, puerto);
+    freeaddrinfo(direccion_servidor);
+    if (socket_servidor != -1)
+        close(socket_servidor);
+    return -1;
 }
+
 
 int esperar_cliente(int socket_servidor) {
     int socket_cliente = accept(socket_servidor, NULL, NULL);
@@ -92,14 +116,14 @@ int crear_conexion(const char *ip, const char *puerto) {
 
     int error = getaddrinfo(ip, puerto, &hints, &direccion_servidor);
     if (error != 0)
-        finalizar_con_error("getaddrinfo", __FUNCTION__, puerto);
+        exit(informar_error_servidor("getaddrinfo", __FUNCTION__, puerto));
 
     int socket_descriptor  = socket(
         direccion_servidor->ai_family, 
         direccion_servidor->ai_socktype, 
         direccion_servidor->ai_protocol);
     if (socket_descriptor  == -1)
-       finalizar_con_error("socket", __FUNCTION__, puerto);
+       exit(informar_error_servidor("socket", __FUNCTION__, puerto));
 
     error = connect(socket_descriptor , direccion_servidor->ai_addr, direccion_servidor->ai_addrlen);
     if (errno == ECONNREFUSED) {
@@ -107,7 +131,7 @@ int crear_conexion(const char *ip, const char *puerto) {
         exit(EXIT_FAILURE);
     }
     if (error != 0)
-        finalizar_con_error("connect", __FUNCTION__, puerto);
+        exit(informar_error_servidor("connect", __FUNCTION__, puerto));
 
     freeaddrinfo(direccion_servidor);
 

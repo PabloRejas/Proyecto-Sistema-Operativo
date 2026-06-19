@@ -17,13 +17,7 @@ t_memory_stick_config* inicializar_memory_stick(char* config_path, char* tamano_
 
     // Leer valores del config y guardarlos en variables
     // (mismo patron que kernel memory)
-    char* puerto_escucha = config_get_string_value(config, "PUERTO_ESCUCHA");
     memory_delay = config_get_int_value(config, "MEMORY_DELAY");
-
-    if (puerto_escucha == NULL) {
-        log_error(logger, "PUERTO_ESCUCHA no encontrado en config");
-        exit(EXIT_FAILURE);
-    }
 
     t_memory_stick_config* memory_stick = malloc(sizeof(t_memory_stick_config));
     if (memory_stick == NULL) {
@@ -31,15 +25,11 @@ t_memory_stick_config* inicializar_memory_stick(char* config_path, char* tamano_
         exit(EXIT_FAILURE);
     }
 
-    // strdup porque config_destroy invalida los punteros del config
-    memory_stick->puerto_escucha = strdup(puerto_escucha);
-
     memory_stick->tamanio_stick = (uint32_t) atoi(tamano_arg);
     if (memory_stick->tamanio_stick == 0) {
         
         log_error(logger, "Tamaño del stick inválido: %s", tamano_arg);
 
-        free(memory_stick->puerto_escucha);
         free(memory_stick);
         exit(EXIT_FAILURE);
     }
@@ -47,7 +37,6 @@ t_memory_stick_config* inicializar_memory_stick(char* config_path, char* tamano_
     memory_stick->memoria = malloc(memory_stick->tamanio_stick);
     if (memory_stick->memoria == NULL) {
         log_error(logger, "No se pudo reservar memoria del stick (%u bytes)", memory_stick->tamanio_stick);
-        free(memory_stick->puerto_escucha);
         free(memory_stick);
         exit(EXIT_FAILURE);
     }
@@ -61,13 +50,7 @@ t_memory_stick_config* inicializar_memory_stick(char* config_path, char* tamano_
     // Asignar a la global para que ms_base.c pueda accederla
     ms_config = memory_stick;
 
-    log_info(logger, "Memory Stick inicializado - Tamaño: %u bytes - Puerto: %s",
-             memory_stick->tamanio_stick, memory_stick->puerto_escucha);
+    log_info(logger, "Memory Stick inicializado - Tamaño: %u bytes", memory_stick->tamanio_stick);
 
     return memory_stick;
-}
-
-void ms_iniciar_servidor(t_memory_stick_config* memory_stick) {
-    memory_stick->socket_servidor = iniciar_servidor(memory_stick->puerto_escucha);
-    log_info(logger, "Escuchando en puerto %s...", memory_stick->puerto_escucha);
 }

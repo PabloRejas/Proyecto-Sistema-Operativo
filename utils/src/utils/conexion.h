@@ -84,6 +84,10 @@ typedef enum{
                                   // le devuelve a KS el PID con el motivo de la interrupción
 
     LISTAR_MEMORY_STICKS, // Al traducir una dirección lógica, CPU debe conocer los Memory Sticks que están conectados en ese momento
+
+    // Para el handshake entre KM y MS
+    HANDSHAKE_MS_PUERTO_ERROR,
+    HANDSHAKE_MS_PUERTO_OK,
 } op_code;
 
 /* Agrupa un op_code con un Buffer (para enviar todo junto) (capa de abstracción) */
@@ -103,7 +107,12 @@ char *ip_a_string(uint32_t ip, char string[INET_ADDRSTRLEN]);
 
 
 // Funciones de SERVIDOR
+
+// Crea un servidor. Si falla, finaliza el programa con un error
 int iniciar_servidor(const char *puerto);
+// Crea un servidor. Si falla, retorna -1
+int intentar_iniciar_servidor(const char *puerto);
+
 int esperar_cliente(int socket_servidor);
 // esperar_cliente pero extendida
 typedef struct {

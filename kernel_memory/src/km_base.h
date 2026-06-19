@@ -29,6 +29,7 @@ extern char* algoritmo_asignacion; //BEST FIT o WORST FIT, del config: ALLOCATIO
 volatile sig_atomic_t* inicializar_señales(void); 
 extern int retardo_instruccion; // INSTRUCTION_DELAY
 extern int retardo_compactacion; // COMPACTION_DELAY
+extern uint32_t puerto_escucha_memory_stick_siguiente; // PUERTO_ESCUCHA_INICIAL_MEMORY_STICK (y luego va incrementando)
 
 typedef struct {
   uint32_t base; // el inicio del hueco de memoria 

@@ -4,7 +4,6 @@
 #include <utils/conexion.h>
 
 typedef struct {
-    char*    puerto_escucha;
     uint32_t tamanio_stick;
     void*    memoria;
     int      socket_cliente; // para Kernel Memory
