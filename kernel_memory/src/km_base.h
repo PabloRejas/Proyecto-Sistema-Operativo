@@ -39,7 +39,6 @@ typedef struct {
 typedef struct {
     int socket; 
     uint32_t tamanio; 
-    void* memoria_asignada; 
     char *puerto_escucha; // para que CPU se pueda conectar al memory stick
     uint32_t ip; // para que CPU se pueda conectar al memory stick
     uint32_t base_global; // el inicio del espacio global

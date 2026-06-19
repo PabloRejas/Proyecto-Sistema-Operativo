@@ -172,13 +172,12 @@ void registrar_memory_stick(int socket, uint32_t tamanio, uint32_t ip, char *pue
 
     stick->socket = socket;
     stick->tamanio = tamanio;
-    stick->memoria_asignada = NULL; // marcos(17/6): malloc?
 
     // marcos(17/6): Necesito para la CPU saber a qué Memory Stick conectarme, y
     //               para eso tengo que saber la ip y el puerto de cada uno por
     //               separado. Tal vez incluso necesite que el MS me genere un
     //               ID único para poder distinguirlo de los demás
-    stick->puerto_escucha = puerto_escucha;
+    stick->puerto_escucha = strdup(puerto_escucha); //agrego el strdup para asegurarme de que cada stick tenga su propia copia del string del puerto, por si se modifica el string original después de registrar el stick
     stick->ip = ip;
     
     t_hueco_de_memoria* hueco = malloc(sizeof(t_hueco_de_memoria));
@@ -1113,11 +1112,7 @@ void destruir_memory_stick(void* stick) {
     // convertir el puntero genérico a t_memory_stick* para acceder a sus campos
     t_memory_stick* memory_stick = (t_memory_stick*) stick;
 
-    //libera la memoria asignada al Memory Stick
-    free(memory_stick->memoria_asignada); // marcos(17/6): BUG: nunca se le hace malloc() a esto :O
-                                          //               PD: ¿realmente necesita guardar esto?
-                                          //                   ¿no es responsabilidad del MS guardar los datos de memoria?
-                                          //                   ¿o esto es para otra cosa?
+    free(memory_stick->puerto_escucha);
     free(memory_stick);
 }
 
