@@ -17,8 +17,7 @@ void interrupciones_init() {
     pthread_detach(hilo);
 }
 void interrupciones_destroy() {
-    // TODO: queue_destroy_and_destroy_elements???
-    queue_destroy(interrupciones_pendientes);
+    queue_destroy_and_destroy_elements(interrupciones_pendientes, free);
 }
 
 Interrupcion *buscar_interrupcion(uint32_t pid) {

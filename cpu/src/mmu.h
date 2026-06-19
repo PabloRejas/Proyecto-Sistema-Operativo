@@ -12,3 +12,5 @@ void liberar_mmu();
 
 void mmu_leer_memoria(uint32_t direccion_logica, void *datos, uint32_t tamanio_datos);
 void mmu_escribir_memoria(uint32_t direccion_logica, void *datos, uint32_t tamanio_datos);
+
+void mmu_manejar_segfault();

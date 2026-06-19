@@ -34,8 +34,11 @@ typedef struct {
 
     uint32_t tiempo_usleep;
 
-    // ~~~~~~~~~~ Flags ~~~~~~~~~~
-    bool syscall_ejecutada;
+    enum {
+        CPU_ESTADO_NORMAL,
+        CPU_SYSCALL_EJECUTADA,
+        CPU_SEG_FAULT_DETECTADO,
+    } estado;
 } CPU;
 
 extern CPU cpu;

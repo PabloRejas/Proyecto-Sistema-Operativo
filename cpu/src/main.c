@@ -1,6 +1,6 @@
 #include <utils/hello.h>
 #include "cpu.h"
-#include "cola_interrupciones.h"
+#include "mmu.h"
 
 int main(int argc, char* argv[]) {
 
@@ -15,20 +15,26 @@ int main(int argc, char* argv[]) {
 
     // Ciclo de la CPU (Fetch/Decode/Execute/Check Interrupt)
     while (1) {
+        cpu.estado = CPU_ESTADO_NORMAL;
         char *instruccion = cpu_fetch();
         cpu_decode_execute(instruccion);
         free(instruccion);
         log_registros(&cpu.registros);
 
-        if (cpu.syscall_ejecutada) {
-            cpu.syscall_ejecutada = false;
-            log_debug(logger, "Desalojo por syscall");
-            enviar_contexto();
-            recibir_pid();
-            solicitar_contexto();
+        switch (cpu.estado) {
+            default:
+            case CPU_ESTADO_NORMAL:
+                cpu_check_interrupt();
+                break;
+            case CPU_SYSCALL_EJECUTADA:
+                log_debug(logger, "Desalojo por syscall");
+                enviar_contexto();
+                recibir_pid();
+                solicitar_contexto();
+                break;
+            case CPU_SEG_FAULT_DETECTADO:
+                mmu_manejar_segfault();
         }
-        else
-            cpu_check_interrupt();
 
         usleep(cpu.tiempo_usleep);
     }

@@ -27,8 +27,9 @@ static TraduccionDeDireccion
 
     t.segmento = buscar_segmento(t.nro_segmento);
     if (t.segmento == NULL) {
+        // No existe el segmento
         t.dir_fisica = 0;
-        // SEG_FAULT ??
+        cpu.estado = CPU_SEG_FAULT_DETECTADO; // el enunciado no lo pide pero yo se lo agrego
         return t;
     }
 
@@ -231,4 +232,21 @@ void mmu_escribir_memoria(uint32_t dir_logica, void *datos, uint32_t tamanio_tot
     enviar_peticiones_a_ms(pedir_escritura, datos, tamanio_total, t.dir_fisica);
 
     loggear_operacion("ESCRIBIR", t, datos, tamanio_total);
+}
+
+
+void mmu_manejar_segfault() {
+    Paquete segfault = { ERR_SEG_FAULT };
+    buffer_agregar_uint32(&segfault.payload, cpu.pid);
+
+    // La dirección y el tamaño. No sé si son necesarios. Lo puse para ser
+    // consistente con el uso que los demás módulos le dan al opcode. Si llegara
+    // a ser necesario lo agrego xd
+    buffer_agregar_uint32(&segfault.payload, 0); // dirección (placeholder)
+    buffer_agregar_uint32(&segfault.payload, 0); // tamaño (placeholder)
+
+    enviar_paquete(cpu.socket_kernel_scheduler, &segfault);
+    liberar_paquete(&segfault);
+    recibir_pid();
+    solicitar_contexto();
 }
