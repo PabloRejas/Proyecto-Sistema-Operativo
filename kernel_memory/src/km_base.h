@@ -120,6 +120,9 @@ void consolidar_huecos();
 
 //ordena la lista de huecos por su base global, de menor a mayor para facilitar la consolidacion de huecos contiguos
 bool ordenar_por_base_huecos(void* baseMS1, void* baseMS2);
+
+//(SIN TOMAR MUTEX)calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible 
+uint32_t calcular_memoria_total_libre(void);
 //-----------------LECTURA/ESCRITURA--------------------------//
 
 // ESCRITURA DE DATOS EN MEMORIA
@@ -145,7 +148,7 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento);
 //libera el espacio físico ocupado por un segmento y genera el hueco correspondiente, además de eliminar el segmento de la tabla de segmentos del proceso
 void liberar_segmento_fisico(t_segmento* segmento);
 
-//Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
+//(CON MUTEX)Calculo el tamaño total de memoria libre sumando el tamaño de cada hueco de memoria disponible
 uint32_t memoria_total_libre();
 
 //-----------------FUNCIONES PARA LA COMPACTACION------------------------//

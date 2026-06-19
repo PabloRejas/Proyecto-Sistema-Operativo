@@ -99,18 +99,16 @@ void atender_cliente(t_socket_e_ip cliente) {
             tamanio_swap_total = buffer_leer_uint32(&handshake.payload);
             socket_swap        = cliente.socket;
 
-            // cantidad de bloques = bits necesarios
-            // size en bytes para el bitarray = ceil(cantidad_bloques / 8)
+            // Inicializo el bitmap de swap
             uint32_t cantidad_bloques = tamanio_swap_total / tamanio_bloque;
-            uint32_t bytes_bitmap = (cantidad_bloques + 7) / 8; // ceil division
+            uint32_t bytes_bitmap = (cantidad_bloques + 7) / 8; // +7 para redondear hacia arriba, /8 porque cada byte tiene 8 bits
 
             pthread_mutex_lock(&mutex_bitmap_swap);
             if (bitmap_swap != NULL) bitarray_destroy(bitmap_swap);
 
             // Reservar el buffer de chars y pasarselo al bitarray
             char* buffer_bitmap = calloc(bytes_bitmap, sizeof(char)); // calloc para inicializar en 0
-            bitmap_swap = bitarray_create(buffer_bitmap, bytes_bitmap);
-
+            bitmap_swap = bitarray_create_with_mode(buffer_bitmap,bytes_bitmap,LSB_FIRST); 
             pthread_mutex_unlock(&mutex_bitmap_swap);
 
             log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u - Tamaño total: %u - Bloques: %u",

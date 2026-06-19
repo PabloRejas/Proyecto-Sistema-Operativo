@@ -423,6 +423,8 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
         nuevo_segmento->id_segmento = id_segmento;
         nuevo_segmento->base = hueco_elegido->base;
         nuevo_segmento->limite = tamanio;
+        nuevo_segmento->en_swap = false;
+        nuevo_segmento->bloques_swap = NULL;
 
         list_add(proceso->contexto_de_ejecucion->tabla_segmentos, nuevo_segmento);
 
@@ -445,34 +447,52 @@ t_alloc_result crear_segmento(uint32_t pid, uint32_t id_segmento, uint32_t taman
 
     // No hay huecos disponibles. Evaluamos si podemos compactar o falta memoria.
     else {
-        /**
-         *  TODO: Usar memoria_total_libre() podria generar deadlock porque
-         * internamente esa funcion usa el mutex de memoria, entonces al intentar usarlo de nuevo se va a bloquear
-         * Asi que en lugar de llamar a esa funcion calculo en este momento.
-         * Hay que revisar como podemos solucionar este deadlock 
-         * La propuesta es crear una funcion auxiliar para la sumatoria de bloques con la logica de abajo
-         * Pero resguardando que no debemos usarla sin su mutex asociado.
-         * */ 
-        //uint32_t total_libre = memoria_total_libre();
-        // Calculo de memoria total provisorio hasta solucionar deadlock
-        uint32_t total_libre = 0;
-        for (int i = 0; i < list_size(t_hueco_de_memorias); i++){
-            t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
-            total_libre += hueco->tamanio;
-        }
-        // ---
-        if (total_libre >= tamanio) {
-            log_info(logger, "## PID %u - MEM_ALLOC ID: %u requiere compactacion. (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+        uint32_t total_libre = calcular_memoria_total_libre();
+
+        if(total_libre >= tamanio)
+        {
+            log_info(logger,
+                "## PID %u - MEM_ALLOC ID: %u requiere compactacion. "
+                "(Total libre: %u, Solicitado: %u)",
+                pid,
+                id_segmento,
+                total_libre,
+                tamanio);
+
             pthread_mutex_unlock(&mutex_memoria);
             pthread_mutex_unlock(&mutex_procesos);
+
             return ALLOC_NEED_COMPACTION;
-        } else {
-            log_error(logger, "## PID: %u - Out Of Memory al intentar crear segmento Id: %u (Total libre: %u, Solicitado: %u)", pid, id_segmento, total_libre, tamanio);
+        }
+        else
+        {
+            log_error(logger,
+                "## PID: %u - Out Of Memory al intentar crear segmento Id: %u "
+                "(Total libre: %u, Solicitado: %u)",
+                pid,
+                id_segmento,
+                total_libre,
+                tamanio);
+
             pthread_mutex_unlock(&mutex_memoria);
             pthread_mutex_unlock(&mutex_procesos);
+
             return ALLOC_OUT_OF_MEMORY;
         }
     }
+}
+
+uint32_t calcular_memoria_total_libre(void)
+{
+    uint32_t total_libre = 0;
+
+    for(int i = 0; i < list_size(t_hueco_de_memorias); i++)
+    {
+        t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
+        total_libre += hueco->tamanio;
+    }
+
+    return total_libre;
 }
 
 bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
@@ -567,19 +587,15 @@ void actualizar_contexto(Paquete* paquete){
     buffer_leer_registros(&paquete->payload, &proceso->contexto_de_ejecucion->registros);
     free(key);
 }
-
-//simplemente recorro la lista de huecos de memoria disponibles y sumo el tamaño de cada hueco para obtener el total de memoria libre disponible
-uint32_t memoria_total_libre() {
-
+//retorna el tamaño total de memoria libre
+uint32_t memoria_total_libre()
+{
     pthread_mutex_lock(&mutex_memoria);
-    uint32_t total = 0;
 
-    for (int i = 0; i < list_size(t_hueco_de_memorias); i++) {
-        t_hueco_de_memoria* hueco = list_get(t_hueco_de_memorias, i);
-        total += hueco->tamanio;
-    }
+    uint32_t total = calcular_memoria_total_libre();
 
     pthread_mutex_unlock(&mutex_memoria);
+
     return total;
 }
 
