@@ -5,10 +5,10 @@
 int main(int argc, char* argv[]) {
 
     inicializar_cpu(argc, argv);
-
     log_debug(logger, "CPU %u iniciado", cpu.identificador);
 
     crear_conexiones();
+    inicializar_signals_cpu();
 
     recibir_pid();
     solicitar_contexto();
@@ -38,8 +38,5 @@ int main(int argc, char* argv[]) {
 
         usleep(cpu.tiempo_usleep);
     }
-
-    log_destroy(logger);
-    config_destroy(cpu.config);
-    return 0;
+    destruir_cpu(0);
 }

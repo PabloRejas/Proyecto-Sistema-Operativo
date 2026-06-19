@@ -43,6 +43,11 @@ typedef struct {
 
 extern CPU cpu;
 void inicializar_cpu(int argc, char **argv);
+// no darle bola al signal_number :P
+void destruir_cpu(int signal_number);
+// Para atender un CTRL+C
+void inicializar_signals_cpu();
+
 void crear_conexiones();
 
 void recibir_pid();
