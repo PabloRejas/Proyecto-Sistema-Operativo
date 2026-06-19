@@ -7,9 +7,15 @@
 
 # Por defecto, se ejecuta solo 1 CPU. Se pueden agregar más CPUs ejecutando esto como:
 #    N_CPUS=[número] ./test.sh [path proceso inicial]
+#
+# También se puede ejecutar cada módulo con valgrind:
+#    VALGRIND_CMD='[linea de comandos de valgrind]' N_CPUS=[número] ./test.sh [...]
 
 # Array de los procesos hijos que esta shell genera
 declare -a procesos_hijos
+
+# Un ID que permite separar dos instancias del mismo módulo en logs diferentes
+ID_LOGFILE_VALGRIND=0
 
 function ejecutar () {
     # El primer argumento de la función es el nombre del módulo
@@ -23,7 +29,20 @@ function ejecutar () {
     pushd "$modulo" > /dev/null
 
     # Ejecutar el módulo con sus parámetros de consola (en segundo plano gracias al &)
-    "$ejecutable" "$config" "$@" &
+    if [[ ! -v VALGRIND_CMD ]] ; then
+        "$ejecutable" "$config" "$@" &
+    else
+        # Si está definida la variable de entorno VALGRIND_CMD='valgrind [argumentos]',
+        # se ejecutará valgrind :D
+        #
+        # Los logs del valgrind se guardan por separado y con un ID único en el nombre del archivo
+        mkdir -p /tmp/sisops_valgrind_logs
+        VALGRIND_LOG=/tmp/sisops_valgrind_logs/"$ID_LOGFILE_VALGRIND.$modulo".log
+        ID_LOGFILE_VALGRIND=$((ID_LOGFILE_VALGRIND+1))
+        $VALGRIND_CMD --log-file="$VALGRIND_LOG" "$ejecutable" "$config" "$@" &
+    fi
+    # Agregar el PID a la lista de procesos en segundo plano para poder
+    # matarlos al finalizar el script
     procesos_hijos+=($!)
 
     # Volver al directorio original
