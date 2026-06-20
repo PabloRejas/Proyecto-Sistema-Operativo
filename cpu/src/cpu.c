@@ -97,7 +97,18 @@ void solicitar_contexto() {
 
     // Tabla de segmentos
     cpu.n_segmentos = buffer_leer_uint32(&paquete.payload);
-    cpu.segmentos = realloc(cpu.segmentos, sizeof(*cpu.segmentos)*cpu.n_segmentos);
+
+    // realloc(x, 0) es comportamiento definido por implementación (y en C23
+    // directamente es indefinido). En glibc siempre retorna algo que se puede
+    // liberar pero en otras librerías estándar o compiladores quizá no es así.
+    //
+    // En realidad agregué este check porque me saltaba como error en el valgrind
+    if (cpu.n_segmentos)
+        cpu.segmentos = realloc(cpu.segmentos, sizeof(*cpu.segmentos)*cpu.n_segmentos);
+    else {
+        free(cpu.segmentos);
+        cpu.segmentos = NULL;
+    }
 
     for (uint32_t i = 0; i < cpu.n_segmentos; i++) {
         cpu.segmentos[i].id = buffer_leer_uint32(&paquete.payload);
