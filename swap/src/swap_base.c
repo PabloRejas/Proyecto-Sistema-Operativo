@@ -13,6 +13,7 @@ void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
 
     if (bloque >= max_bloques) {
         log_error(logger, "Bloque fuera de rango: %u", bloque);
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }  
     
@@ -21,12 +22,14 @@ void escribir_bloque(FILE* archivo, uint32_t bloque, void* info) {
     //me posiciono en el offset desde el inicio
     if (fseek(archivo, offset, SEEK_SET) != 0) {
         log_error(logger, "Error en fseek");
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }
      //escribo el tamaño del bloque y lo guardo en el archivo
 
     if (fwrite(info, tamanio_bloque, 1, archivo) != 1) {
         log_error(logger, "Error escribiendo bloque %u", bloque);
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }
 
@@ -46,6 +49,7 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
     if (bloque >= max_bloques) {
         log_error(logger, "Bloque fuera de rango: %u", bloque);
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }
     //el offset es la posicion inicial del bloque dentro del archivo 
@@ -54,11 +58,13 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
     //me posiciono en el offset desde el inicio
     if (fseek(archivo, offset, SEEK_SET) != 0) {
         log_error(logger, "Error en fseek");
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }
     //leo el tamaño del bloque y lo guardo en el buffer
     if (fread(infoLeida, tamanio_bloque, 1, archivo) != 1) {
         log_error(logger, "Error leyendo bloque %u", bloque);
+        pthread_mutex_unlock(&mutex_archivo_swap);
         return;
     }
 

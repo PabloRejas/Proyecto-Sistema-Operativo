@@ -35,6 +35,7 @@ static TraduccionDeDireccion
 
     if (t.desplazamiento+tamanio_total > t.segmento->limite) {
         log_debug(logger, "SEG_FAULT detectado");
+        //cpu.estado = CPU_SEG_FAULT_DETECTADO;  PABLO: Lo añado para setear el estado cuando se dio el SEG FAULT pero el KS no tiene implementado el SEG FAULT 
     }
 
     t.dir_fisica = t.segmento->base + t.desplazamiento;

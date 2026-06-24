@@ -208,12 +208,12 @@ void atender_cliente(t_socket_e_ip cliente) {
                 finalizar_proceso(pid);
                 break;
             }
-                case CREAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
+            case CREAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
 
                 manejar_solicitud_alloc(cliente.socket, &recibido);
                 break;
             } 
-                case ELIMINAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
+            case ELIMINAR_SEGMENTO: { //lucas(15/6): KS nunca lo recibia y por eso siempre me caia en default en los test
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 uint32_t id_segmento = buffer_leer_uint32(&recibido.payload);
                 bool ok = eliminar_segmento(pid, id_segmento);
@@ -229,23 +229,33 @@ void atender_cliente(t_socket_e_ip cliente) {
                 break;
             }                       
             
-                case BSOD:
+            case BSOD:
                 log_error(logger, "## BSOD recibido desde KS");
                 avisar_bsod_a_modulos();
                 raise(SIGINT);
                 break;
 
-            case LISTAR_MEMORY_STICKS:
-                break; // TODO
+            case LISTAR_MEMORY_STICKS: {
+                pthread_mutex_lock(&mutex_memoria);
+                uint32_t cantidad = list_size(memory_sticks);
+                Paquete respuesta;
+                respuesta.operacion = LISTAR_MEMORY_STICKS;
+                crear_buffer(&respuesta.payload);
+                buffer_agregar_uint32(&respuesta.payload, cantidad);
+                for (int i = 0; i < cantidad; i++) {
+                    t_memory_stick* stick = list_get(memory_sticks, i);
+                    buffer_agregar_uint32(&respuesta.payload, stick->base_global);
+                    buffer_agregar_uint32(&respuesta.payload, stick->tamanio);
+                    buffer_agregar_uint32(&respuesta.payload, stick->ip);
+                    buffer_agregar_string(&respuesta.payload, stick->puerto_escucha);
+                }
+                pthread_mutex_unlock(&mutex_memoria);
+                enviar_paquete(cliente.socket, &respuesta);
+                destruir_buffer(&respuesta.payload);
+                break;
+            }
 
-                // TODO (Recibir un proceso creado por el Kernel Scheduler. Ej:
-                // el proceso inicial que se le pasa como parámetro de consola a KS)
-            /*case CREAR_PROCESO: {
-                    uint32_t pid = buffer_leer_uint32(&recibido.payload);
-                    char *path = buffer_leer_string(&recibido.payload); // con el cwd del kernel scheduler
-                    log_warning(logger, "CREAR_PROCESO sin implementar (pid=%u path=%s)", pid, path);
-                    break;
-            */                    
+                     
 
                 default:
                     log_warning(logger, "Operación desconocida: %d", recibido.operacion);

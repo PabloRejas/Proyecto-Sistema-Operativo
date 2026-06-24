@@ -220,14 +220,6 @@ void enviar_contexto() {
 
     buffer_agregar_uint32(&paquete.payload, cpu.pid);
     buffer_agregar_registros(&paquete.payload, &cpu.registros);
-    // Agregar tabla de segmentos (TODO: ¿¿hace falta??)
-    buffer_agregar_uint32(&paquete.payload, cpu.n_segmentos);
-    for (uint32_t i = 0; i < cpu.n_segmentos; i++) {
-        buffer_agregar_uint32(&paquete.payload, cpu.segmentos[i].id);
-        buffer_agregar_uint32(&paquete.payload, cpu.segmentos[i].base);
-        buffer_agregar_uint32(&paquete.payload, cpu.segmentos[i].limite);
-    }
-
     enviar_paquete(cpu.socket_kernel_memory, &paquete);
     liberar_paquete(&paquete);
     log_debug(logger, "Contexto enviado");
