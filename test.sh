@@ -88,9 +88,10 @@ sleep 0.5
 
 # Lee el primer parámetro de consola ($1)
 if [[ $1 != "" ]] ; then
-    SCRIPT=../"$1"
+    SCRIPT="$1"
 else
-    SCRIPT=../scripts/MEMORIA_PRE_0.prc
+    # El script debe estar en ../plug-n-pray-pruebas (relativo a este repo)
+    SCRIPT=MEMORIA_PRE_0.prc
 fi
 
 # Y repetir...
