@@ -35,7 +35,7 @@ static TraduccionDeDireccion
 
     if (t.desplazamiento+tamanio_total > t.segmento->limite) {
         log_debug(logger, "SEG_FAULT detectado");
-        //cpu.estado = CPU_SEG_FAULT_DETECTADO;  PABLO: Lo añado para setear el estado cuando se dio el SEG FAULT pero el KS no tiene implementado el SEG FAULT 
+        cpu.estado = CPU_SEG_FAULT_DETECTADO; // PABLO: Lo añado para setear el estado cuando se dio el SEG FAULT pero el KS no tiene implementado el SEG FAULT
     }
 
     t.dir_fisica = t.segmento->base + t.desplazamiento;
@@ -49,7 +49,7 @@ typedef struct {
     char *puerto;
 } MemoryStick;
 
-static uint32_t nro_memory_sticks;
+static uint32_t nro_memory_sticks = 0;
 static MemoryStick *memory_sticks = NULL;
 
 // Para pasarle a qsort()

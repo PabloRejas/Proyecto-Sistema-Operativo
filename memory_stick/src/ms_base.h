@@ -1,10 +1,8 @@
 #ifndef MS_BASE_H
 #define MS_BASE_H
 
-#include "../../utils/src/utils/conexion.h"
+#include <utils/conexion.h>
 #include <pthread.h>
-#include "../../utils/src/utils/base.h"
-
 
 //Variables globales 
 extern t_config *config;

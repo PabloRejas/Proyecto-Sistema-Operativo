@@ -70,6 +70,8 @@ void atender_cliente(t_socket_e_ip cliente) {
                 // Si no pudo, le asignamos otro número hasta que pueda
                 Paquete validacion;
                 recibir_paquete(cliente.socket, &validacion);
+                // El payload no se usa y hay que evitar memory leaks
+                destruir_buffer(&validacion.payload);
 
                 if (validacion.operacion == HANDSHAKE_MS_PUERTO_OK) {
                     puerto_escucha = string_from_format("%u", puerto);

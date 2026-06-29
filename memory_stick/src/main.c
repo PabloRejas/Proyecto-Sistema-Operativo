@@ -1,6 +1,5 @@
 #include <utils/conexion.h>
 #include <signal.h>
-#include <errno.h>
 #include "ms_base.h"
 #include "ms_inicializar.h"
 

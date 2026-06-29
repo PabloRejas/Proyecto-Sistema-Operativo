@@ -6,7 +6,6 @@ t_dictionary* procesos;
 t_list* memory_sticks;
 t_list* t_hueco_de_memorias;
 uint32_t memoria_total;
-Paquete paquete;
 pthread_mutex_t mutex_procesos  = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_memoria   = PTHREAD_MUTEX_INITIALIZER;
 pthread_mutex_t mutex_bitmap_swap = PTHREAD_MUTEX_INITIALIZER;
