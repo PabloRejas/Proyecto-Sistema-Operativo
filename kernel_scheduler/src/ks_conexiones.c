@@ -7,6 +7,7 @@
 
 static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento);
 static void avisar_km_destruir_proceso(uint32_t pid);
+static int id_cpu_por_socket(int socket);
 static uint32_t proximo_pid = 1;
 static pthread_mutex_t mutex_proximo_pid = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_envio_kernel_memory = PTHREAD_MUTEX_INITIALIZER;
@@ -337,6 +338,33 @@ while(1){
         }
         //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
         case IO_FINALIZADA: {
+       
+                    uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            t_proceso *proceso = sacar_de_blocked_por_pid(pid);
+            if (proceso != NULL) {
+                log_info(logger, "## (%u) finalizo IO y pasa a READY", pid);
+                cambiar_estado_proceso(proceso, ESTADO_READY);
+                agregar_a_ready(proceso);
+                evaluar_desalojo_por_prioridad(proceso);
+                break;
+            }
+
+            proceso = sacar_de_susp_blocked_por_pid(pid);
+            if (proceso != NULL) {
+                log_info(logger, "## (%u) finalizo IO y pasa a SUSP. READY", pid);
+                cambiar_estado_proceso(proceso, ESTADO_SUSP_READY);
+                agregar_a_susp_ready(proceso);
+                // intentar desuspender ahora que hay un proceso en SUSP_READY
+                intentar_desuspender_procesos();
+                break;
+            }
+
+            log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
+            break;
+        }
+
+
+        /*case IO_FINALIZADA: {
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
             if(proceso != NULL){
@@ -355,11 +383,13 @@ while(1){
             //ojo: NO va a READY directo, espera a q llegue ESPACIO_LIBRE para des-suspender
             break;
         }
-
-    //para el debugging, el proceso no esta ni en BLOCKED ni en SUSP. BLOCKED
+        
+        //para el debugging, el proceso no esta ni en BLOCKED ni en SUSP. BLOCKED
         log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
          break;
+        
          }
+        */
         /*lucas(26/5): un proceso pide crear un hijo durante su ejecucion (tipo fork())
         ojo el padre NO se desaloja con esta syscall, sigue ejecutando como si nada
         por aca aca no toque procesos_en_exec ni el timer del quantum a diferencia de IO/MUTEX/EXIT*/
@@ -427,7 +457,36 @@ while(1){
             log_info(logger, "(%u) - lo desaloje por interrupcion (tipo=%i)", pid, tipo); //lucas(15/6): log para el debug
             break;
         }
+        case ERR_SEG_FAULT: {
+            // La CPU manda un paquete con el PID del proceso que tuvo un Segmentation Fault, la dirección y el tamaño del acceso inválido.
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            buffer_leer_uint32(&paquete.payload); // dirección
+            buffer_leer_uint32(&paquete.payload); // tamaño
 
+            log_info(logger, "## (%u) - Finaliza por Segmentation Fault", pid);
+
+            // Obtener id_cpu a partir del socket actual del hilo
+            int id_cpu = id_cpu_por_socket(socket_descriptor);
+            if (id_cpu == -1) {
+                log_warning(logger, "SEG_FAULT del pid %u pero no se encontro la CPU", pid);
+                break;
+            }
+
+            char *clave_cpu = string_itoa(id_cpu);
+            t_proceso *proceso = sacar_de_exec(clave_cpu);
+            free(clave_cpu);
+
+            if (proceso == NULL) {
+                log_warning(logger, "SEG_FAULT del pid %u pero no estaba en EXEC", pid);
+                break;
+            }
+
+            cambiar_estado_proceso(proceso, ESTADO_EXIT);
+            log_info(logger, "## (%u) finalizo su ejecucion con motivo de SEG_FAULT", proceso->pid);
+            avisar_km_destruir_proceso(pid);
+            destruir_proceso(proceso);
+            break;
+        }
         default:
             log_warning(logger, "Operacion %d no manejada", paquete.operacion);
     }
@@ -467,6 +526,21 @@ static void avisar_km_destruir_proceso(uint32_t pid){
     buffer_agregar_uint32(&paquete_fin.payload, pid);
     enviar_a_kernel_memory(&paquete_fin);
     liberar_paquete(&paquete_fin);
+}
+
+// Pablo(5/6): dado un socket de CPU, devuelve su id_cpu correspondiente (busca en cpus_conectadas)
+static int id_cpu_por_socket(int socket) {
+    pthread_mutex_lock(&mutex_cpus_conectadas);
+    int id = -1;
+    for (int i = 0; i < list_size(cpus_conectadas); i++) {
+        t_cpu_info *cpu = list_get(cpus_conectadas, i);
+        if (cpu->socket_datos == socket) {
+            id = cpu->id_cpu;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cpus_conectadas);
+    return id;
 }
 /*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 lucas(13/6): contexto, despues del handshake nadie volvia a leer este socket, nosotros nos
@@ -543,7 +617,10 @@ void *atender_kernel_memory(void *sin_uso){
         case RESPUESTA_SEGMENTO: {
             uint32_t resultado = buffer_leer_uint32(&paquete.payload);
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
+
             t_proceso *proceso = sacar_de_blocked_por_pid(pid);
+
+            
             if(proceso == NULL){
                 log_warning(logger, "RESPUESTA_SEGMENTO de pid %u pero no esta en BLOCKED", pid);
                 break;

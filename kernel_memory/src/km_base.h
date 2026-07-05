@@ -12,6 +12,7 @@
 extern t_config *config;
 extern int socket_servidor;
 extern int socket_swap;
+extern int socket_kernel_scheduler;
 extern t_dictionary* procesos; //es un diccionario que asocia un PID con cada proceso
 extern t_list* memory_sticks;  // es una lista de los Memory Stick conectados al Kernel Memory, cada uno con su ID, tamaño y puntero a la memoria asignada
 extern t_list* t_hueco_de_memorias; // es una lista de los huecos de memoria disponibles, cada uno con su base y tamaño

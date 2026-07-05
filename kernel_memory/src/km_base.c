@@ -90,13 +90,21 @@ t_proceso* crear_proceso(uint32_t pid, char* path) {
         log_error(logger, "PID %d no encontrado", pid);
         return NULL;
     }
-
+    
     if (pc >= list_size(proceso->instrucciones)) {
         log_warning(logger, "PC fuera de rango (PID %d, PC %d)", pid, pc);
         return NULL;
     }
+
     char* instruccion = list_get(proceso->instrucciones, pc);
     log_info(logger, "## PID: %u - Obtener instrucción: %u - Instrucción: %s", pid, pc, instruccion);
+
+
+    
+    // Aplicar delay de instruccion configurado
+    if (retardo_instruccion > 0) {
+        usleep(retardo_instruccion * 1000);
+    }
 
     return instruccion;
 }
@@ -561,6 +569,9 @@ bool eliminar_segmento(uint32_t pid, uint32_t id_segmento){
 
     log_info(logger, "## PID %u - Segmento Eliminado %u - Tamaño %u - Base: %u", pid, id_segmento, tamanio, base_global);
     
+    if (socket_kernel_scheduler != -1) {
+    avisar_tamanio_total(socket_kernel_scheduler);
+}
     return true;
 }
 
@@ -1064,6 +1075,10 @@ void finalizar_proceso(uint32_t pid) {
     free(proceso);
 
     log_info(logger, "## PID: %u - Proceso Finalizado", pid);
+
+    if (socket_kernel_scheduler != -1) {
+        avisar_tamanio_total(socket_kernel_scheduler);
+    }
 }
 
 //libera toda la memoria ocupada por un proceso
