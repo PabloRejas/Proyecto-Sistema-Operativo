@@ -22,7 +22,7 @@ void inicializar_kernel_memory(int argc, char **argv) {
     config = iniciar_config(argv[1]);
     iniciar_logger("kernel_memory.log", "KMem", config);
     
-    char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");
+    char *environment_config = config_get_string_value(config, "ENVIRONMENT");
 
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
     // Marcos: TODO: Almacenar el seg_max_size para luego pasárselo a la CPU en el momento del handshake.
@@ -33,10 +33,10 @@ void inicializar_kernel_memory(int argc, char **argv) {
     retardo_compactacion = config_get_int_value(config, "COMPACTION_DELAY");
     puerto_escucha_memory_stick_siguiente = config_get_long_value(config, "PUERTO_ESCUCHA_INICIAL_MEMORY_STICK");
 
-    if(strcmp(enviroment_config, "TEST") == 0) {
+    if(environment_config != NULL && strcmp(environment_config, "TEST") == 0) {
         path_base_scripts = strdup(".");
     } else {
-        path_base_scripts = strdup(config_get_string_value(config, "SCRIPTS_BASEPATH"));
+        path_base_scripts = config_get_string_value(config, "SCRIPTS_BASEPATH");
     }
 
     log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", seg_max_size, algoritmo_asignacion);

@@ -32,8 +32,6 @@ typedef struct {
         socket_interrupciones,
         socket_kernel_memory;
 
-    uint32_t tiempo_usleep;
-
     enum {
         CPU_ESTADO_NORMAL,
         CPU_SYSCALL_EJECUTADA,

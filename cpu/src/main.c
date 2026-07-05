@@ -35,8 +35,6 @@ int main(int argc, char* argv[]) {
             case CPU_SEG_FAULT_DETECTADO:
                 mmu_manejar_segfault();
         }
-
-        usleep(cpu.tiempo_usleep);
     }
     destruir_cpu(0);
 }
