@@ -11,4 +11,4 @@ fi
 
 CLAVE="$1"
 IP="$2"
-find -path './*/configs/*' -type f -name '*.config' -exec sed "s/\($CLAVE=\).*/\1$IP/" \{\} \;
+find -path './*/configs/*' -type f -name '*.config' -exec sed -i "s/\($CLAVE=\).*/\1$IP/" \{\} \;
