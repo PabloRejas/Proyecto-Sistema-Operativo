@@ -618,32 +618,60 @@ void *atender_kernel_memory(void *sin_uso){
             uint32_t resultado = buffer_leer_uint32(&paquete.payload);
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
 
-            t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-
-            
-            if(proceso == NULL){
+            // Buscar sin sacar — puede que no haya llegado a blocked todavia
+            t_proceso *proceso = buscar_en_blocked_por_pid(pid);
+            if (proceso == NULL) {
+                for (int i = 0; i < 10 && proceso == NULL; i++) {
+                    usleep(5000);
+                    proceso = buscar_en_blocked_por_pid(pid);
+                }
+            }
+            if (proceso == NULL) {
                 log_warning(logger, "RESPUESTA_SEGMENTO de pid %u pero no esta en BLOCKED", pid);
                 break;
             }
+
+            // Garantizar que agregar_a_blocked termino completamente
+            sem_wait(&proceso->sem_en_blocked);
+
+            proceso = sacar_de_blocked_por_pid(pid);
+            if (proceso == NULL) {
+                log_warning(logger, "RESPUESTA_SEGMENTO: pid %u desaparecio de blocked", pid);
+                break;
+            }
+
             int32_t id_cpu_destino = proceso->id_cpu_origen;
             proceso->id_cpu_origen = -1;
-        
-            if(resultado == 0){
-                asignar_proceso_a_cpu(id_cpu_destino, proceso);
+
+            if (resultado == 0) {
+                // Verificar si la CPU destino sigue disponible
                 t_cpu_info *cpu = cpu_info_por_id(id_cpu_destino);
-                if(cpu != NULL){
+                if (cpu != NULL && cpu_esta_libre(id_cpu_destino)) {
+                    // CPU libre — mandar el proceso directamente
+                    asignar_proceso_a_cpu(id_cpu_destino, proceso);
                     Paquete envio;
                     crear_paquete(&envio, DEVOLVER_PID);
                     buffer_agregar_uint32(&envio.payload, proceso->pid);
                     enviar_paquete(cpu->socket_datos, &envio);
                     liberar_paquete(&envio);
+                    log_info(logger, "el KM creo el segmento - pid %u, lo reenvio a la cpu %d",
+                            pid, id_cpu_destino);
+                } else {
+                    // CPU ocupada (fue desalojada por quantum mientras esperaba)
+                    // Mandar el proceso a READY para que el planificador lo reencole
+                    log_info(logger, "el KM creo el segmento - pid %u, CPU %d ocupada, va a READY",
+                            pid, id_cpu_destino);
+                    cambiar_estado_proceso(proceso, ESTADO_READY);
+                    agregar_a_ready(proceso);
                 }
-            log_info(logger, "el KM creo el segmento - pid %u, lo reenvio a la cpu %d", pid, id_cpu_destino);
             } else {
-            log_warning(logger, "el KM no pudo crear el segmento - pid %u (resultado %u), finalizo el proceso", pid, resultado);
-            cambiar_estado_proceso(proceso, ESTADO_EXIT);
-    }
-    break;
+                log_warning(logger, "el KM no pudo crear el segmento - pid %u (resultado %u)",
+                            pid, resultado);
+                cambiar_estado_proceso(proceso, ESTADO_EXIT);
+                avisar_km_destruir_proceso(pid);
+                destruir_proceso(proceso);
+            }
+            break;
         }
             default:
             log_warning(logger, "Operacion desconocida del KM %d", paquete.operacion);

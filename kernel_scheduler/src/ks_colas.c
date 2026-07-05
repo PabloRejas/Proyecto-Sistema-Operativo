@@ -1,7 +1,6 @@
 #include "ks_colas.h"
 
 static void destruir_io_info(void *p);
-
 // lucas: inicializamos porque me llenaba de datos basura al no llamar todavia list_create()
 t_list *cola_new = NULL;
 t_list *cola_ready = NULL;
@@ -73,6 +72,7 @@ void agregar_a_blocked(t_proceso *proceso){
     pthread_mutex_lock(&mutex_cola_blocked);
     list_add(cola_blocked, proceso);
     pthread_mutex_unlock(&mutex_cola_blocked);
+    sem_post(&proceso->sem_en_blocked); // señalizar que ya está en blocked
 }
 
 t_proceso *sacar_de_ready(void){
@@ -109,6 +109,19 @@ t_proceso *sacar_de_new(void){
     return p;
 }
 
+t_proceso *buscar_en_blocked_por_pid(uint32_t pid) {
+    pthread_mutex_lock(&mutex_cola_blocked);
+    t_proceso *resultado = NULL;
+    for (int i = 0; i < list_size(cola_blocked); i++) {
+        t_proceso *p = list_get(cola_blocked, i);
+        if (p->pid == pid) {
+            resultado = p;
+            break;
+        }
+    }
+    pthread_mutex_unlock(&mutex_cola_blocked);
+    return resultado;
+}
 /*lucas(8/5): la llama atender_cliente cuando una CPU manda HANDSHAKE_CPU, desde aca el planificador la "ve"
 sin esto la CPU se conecta pero el KS ni se entera de que existe xd*/
 void registrar_cpu(int id_cpu, int socket_datos){
@@ -268,56 +281,67 @@ t_proceso *sacar_de_cmn(void){
 //~~~~~~~~~~ herencia de prioridad (4/6) ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(4/6): busca el proceso por PID. Lo necesito en mutex_lock/unlock para
 //modificar la prioridad del dueño del mutex, recorre todas las colas xd
-t_proceso *buscar_proceso_por_pid(uint32_t pid){
-    bool coincide_con_pid(void *elemento){
-        t_proceso *proceso_actual = elemento;
-        return proceso_actual->pid == pid;
-    }
-    t_proceso *resultado = NULL;
-    //busco en NEW
-    pthread_mutex_lock(&mutex_cola_new);
-    resultado = list_find(cola_new, coincide_con_pid);
-    pthread_mutex_unlock(&mutex_cola_new);
-    if(resultado) return resultado;
 
-    //lucas(4/6):busco en READY(CMN o FIFO/RR segun config)
-    if(strcmp(planificador_algoritmo, "CMN") == 0){
+
+/* Para usar con list_find, devuelve true si el proceso coincide con el pid buscado pero con la implementacion actual ya no es necesaria porque se usaban funciones anidadas y tiraba errores
+static bool coincide_con_pid(void *elemento) {
+    t_proceso *proceso_actual = elemento;
+    return proceso_actual->pid == pid_buscado;
+}*/
+
+t_proceso *buscar_proceso_por_pid(uint32_t pid) {
+    t_proceso *resultado = NULL;
+
+    // Buscar en NEW
+    pthread_mutex_lock(&mutex_cola_new);
+    for (int i = 0; i < list_size(cola_new); i++) {
+        t_proceso *proceso = list_get(cola_new, i);
+        if (proceso->pid == pid) { resultado = proceso; break; }
+    }
+    pthread_mutex_unlock(&mutex_cola_new);
+    if (resultado) return resultado;
+
+    // Buscar en READY (CMN o FIFO/RR)
+    if (strcmp(planificador_algoritmo, "CMN") == 0) {
         pthread_mutex_lock(&mutex_colas_cmn);
-        //recorro cada cola de prioridad
-        for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
-            t_list *cola_de_prioridad = list_get(colas_ready_cmn, i);
-            resultado = list_find(cola_de_prioridad, coincide_con_pid);
-            if(resultado){
-                pthread_mutex_unlock(&mutex_colas_cmn);
-                return resultado;
+        for (uint32_t i = 0; i < cantidad_colas_cmn && !resultado; i++) {
+            t_list *cola = list_get(colas_ready_cmn, i);
+            for (int j = 0; j < list_size(cola) && !resultado; j++) {
+                t_proceso *proceso = list_get(cola, j);
+                if (proceso->pid == pid) resultado = proceso;
             }
         }
         pthread_mutex_unlock(&mutex_colas_cmn);
     } else {
         pthread_mutex_lock(&mutex_cola_ready);
-        resultado = list_find(cola_ready, coincide_con_pid);
-        pthread_mutex_unlock(&mutex_cola_ready);
-        if(resultado) return resultado;
-    }
-    //busco en BLOCKED
-    pthread_mutex_lock(&mutex_cola_blocked);
-    resultado = list_find(cola_blocked, coincide_con_pid);
-    pthread_mutex_unlock(&mutex_cola_blocked);
-    if(resultado) return resultado;
-
-    //busco en EXEC (dictionary, hay q iterar las claves a mano)
-    pthread_mutex_lock(&mutex_exec);
-    t_list *claves_exec = dictionary_keys(procesos_en_exec);
-    for(int i = 0; i < list_size(claves_exec); i++){
-        char *clave_cpu = list_get(claves_exec, i);
-        t_proceso *proceso_en_cpu = dictionary_get(procesos_en_exec, clave_cpu);
-        if(proceso_en_cpu && proceso_en_cpu->pid == pid){
-            resultado = proceso_en_cpu;
-            break;
+        for (int i = 0; i < list_size(cola_ready); i++) {
+            t_proceso *proceso = list_get(cola_ready, i);
+            if (proceso->pid == pid) { resultado = proceso; break; }
         }
+        pthread_mutex_unlock(&mutex_cola_ready);
     }
-    list_destroy(claves_exec);
+    if (resultado) return resultado;
+
+    // Buscar en BLOCKED
+    pthread_mutex_lock(&mutex_cola_blocked);
+    for (int i = 0; i < list_size(cola_blocked); i++) {
+        t_proceso *proceso = list_get(cola_blocked, i);
+        if (proceso->pid == pid) { resultado = proceso; break; }
+    }
+    pthread_mutex_unlock(&mutex_cola_blocked);
+    if (resultado) return resultado;
+
+    // Buscar en EXEC
+    pthread_mutex_lock(&mutex_exec);
+    t_list *claves = dictionary_keys(procesos_en_exec);
+    for (int i = 0; i < list_size(claves); i++) {
+        char *clave = list_get(claves, i);
+        t_proceso *p = dictionary_get(procesos_en_exec, clave);
+        if (p && p->pid == pid) { resultado = p; break; }
+    }
+    list_destroy(claves);
     pthread_mutex_unlock(&mutex_exec);
+
     return resultado;
 }
 //lucas(4/6): cuando el dueño hereda nueva prio en CMN, hay q sacarlo de la cola
@@ -331,11 +355,13 @@ void mover_proceso_de_cola_cmn(t_proceso *proceso, uint32_t prioridad_anterior){
     pthread_mutex_lock(&mutex_colas_cmn);
     //saco el proceso de la cola de su prio vieja (puede no estar si esta en EXEC)
     t_list *cola_de_prioridad_vieja = list_get(colas_ready_cmn, prioridad_anterior);
-    bool es_el_proceso_buscado(void *elemento){
-        t_proceso *proceso_actual = elemento;
-        return proceso_actual->pid == proceso->pid;
+    for (int i = 0; i < list_size(cola_de_prioridad_vieja); i++) {
+        t_proceso *p = list_get(cola_de_prioridad_vieja, i);
+        if (p->pid == proceso->pid) {
+            list_remove(cola_de_prioridad_vieja, i);
+            break;
+        }
     }
-    list_remove_by_condition(cola_de_prioridad_vieja, es_el_proceso_buscado);
     //lo meto en la cola de su prio nueva (al final, FIFO)
     pthread_mutex_unlock(&mutex_colas_cmn);
     agregar_a_ready_cmn(proceso);
@@ -398,3 +424,4 @@ void registrar_socket_interrupciones(uint32_t id_cpu, int socket_interrupciones)
     }
     pthread_mutex_unlock(&mutex_cpus_conectadas);
 }
+

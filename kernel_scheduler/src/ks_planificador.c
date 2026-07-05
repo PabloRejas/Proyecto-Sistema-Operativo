@@ -1,3 +1,5 @@
+
+
 #include "ks_planificador.h"
 #include "ks_colas.h"
 #include "ks_conexiones.h"
@@ -281,7 +283,7 @@ void evaluar_desalojo_por_prioridad(t_proceso *recien_llegado){
 //~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /*LUCAS(6/6): funcion q recorre TODAS las colas del KS y finaliza cada proceso q encuentre
 La idea es q sea generica con el motivo, asi tambien la podemos usar despues para otros casos
-(ej: SYSCALL_EXIT podria llamar a una version indivisual, o cierre del sistema), por ahora la uso solo BSOD*/
+(ej: SYSCALL_EXIT podria llamar a una version indivisual, o cierre del sistema), por ahora la uso solo BSOD */
 void finalizar_todos_los_procesos_con(const char *motivo){
 
     //lucas(6/6): cierre interno, cambio estado a EXIT y loggeo, lo uso por cada cola via list_iterate
@@ -323,7 +325,7 @@ void finalizar_todos_los_procesos_con(const char *motivo){
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ TIMER DE SUSPENSION (BLOCK --> SUSP. BLOCK)~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /*lucas(6/6): cita " por cada Proceso que entre al estado BLOCK, se deberá esperar un tiempo determinado por archivo de
  configuración. Si al transcurrir dicho tiempo el Proceso aún continúa en estado BLOCK, se lo deberá mover al estado SUSP. BLOCK" 
- aprovecho q el patron es EL MISMO q el timer quantum (bucle_temporizador_quantum)*/
+ aprovecho q el patron es EL MISMO q el timer quantum (bucle_temporizador_quantum) */
 typedef struct{
     uint32_t pid;
 } t_temporizador_suspension;
@@ -401,7 +403,7 @@ static bool comparar_procesos_suspendidos(void *elemento_a, void *elemento_b){
 ordeno la cola_susp_ready por prioridad+antiguedad, recorro de mayor a menor prioridad y le pido a KM
 q des-suspenda. Si KM dice OK, paso el proceso a READY. Si no, lo dejo en cola_susp_ready esperando otro ESPACIO_LIBRE
 TP cita: "se recorrerán todos los Procesos suspendidos por orden de prioridad y se iran des-suspendiendo si
-cuentan con espacio disponible para re-crear todos sus segmentos"*/
+cuentan con espacio disponible para re-crear todos sus segmentos" */
 void intentar_desuspender_procesos(void){
     pthread_mutex_lock(&mutex_susp_ready);
 
