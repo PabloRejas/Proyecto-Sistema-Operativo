@@ -8,27 +8,18 @@ char* algoritmo_asignacion;
 int retardo_instruccion = 0;
 int retardo_compactacion = 0;
 
-/*
-Lucas(sugerencia): estilo alineado a como tiene marcos en inicializar_cpu y yo en inicializar_kernel_scheduler xd
 
 void inicializar_kernel_memory(int argc, char **argv) {
+    // se ignora SIGPIPE para que cuando un socket se cierre mientras
+    // otro hilo escribe en el, no mate el proceso sino que
+    // recibir_paquete/enviar_paquete simplemente retorne error.
+    signal(SIGPIPE, SIG_IGN);
+
     if (argc != 2) {
         fprintf(stderr, "Uso: %s [Archivo Config]\n", *argv);
         exit(EXIT_FAILURE);
     }
     config = iniciar_config(argv[1]);
-    iniciar_logger("kernel_memory.log", "KMem", config);
-
-    etc . . .
-*/
-
-
-void inicializar_kernel_memory(void) {
-    // se ignora SIGPIPE para que cuando un socket se cierre mientras
-    // otro hilo escribe en el, no mate el proceso sino que
-    // recibir_paquete/enviar_paquete simplemente retorne error.
-    signal(SIGPIPE, SIG_IGN);
-    config = config_create("configs/kernel_memory.config");
     iniciar_logger("kernel_memory.log", "KMem", config);
     
     char *enviroment_config = config_get_string_value(config, "ENVIRONMENT");

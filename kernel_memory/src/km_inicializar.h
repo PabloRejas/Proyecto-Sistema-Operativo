@@ -3,6 +3,6 @@
 
 #include "km_base.h"
 
-void inicializar_kernel_memory(void);
+void inicializar_kernel_memory(int argc, char **argv);
 void inicializar_estructuras(void);
 #endif

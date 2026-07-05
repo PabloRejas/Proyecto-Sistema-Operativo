@@ -11,7 +11,7 @@ int main(int argc, char *argv[]) {
    // Registra Ctrl+C para salir y liberar la memoria. Retorna puntero a la flag de control del loop.
     volatile sig_atomic_t* ejecutando = inicializar_señales();
 
-    inicializar_kernel_memory();
+    inicializar_kernel_memory(argc, argv);
     inicializar_estructuras();
 
    
