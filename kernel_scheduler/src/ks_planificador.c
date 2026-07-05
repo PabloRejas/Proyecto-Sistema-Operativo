@@ -14,6 +14,21 @@ bool flag_planificacion_pausada = false;
 // al principio de READY segun el tp
 static t_list *procesos_desalojados_compactacion = NULL;
 static void solicitar_suspension_a_km(uint32_t pid);
+static const char *motivo_finalizacion = NULL;
+
+static void finalizar_proceso_actual(void *elemento){
+    t_proceso *proceso_actual = elemento;
+    cambiar_estado_proceso(proceso_actual, ESTADO_EXIT);
+    log_info(logger,
+             "## (%u) finalizó su ejecución con motivo de %s",
+             proceso_actual->pid,
+             motivo_finalizacion);
+}
+
+static void finalizar_proceso_del_dict(char *clave, void *elemento){
+    (void) clave;
+    finalizar_proceso_actual(elemento);
+}
 
 void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
     if(proceso == NULL) return; //para evitar que se rompa con null
@@ -131,8 +146,17 @@ static void *bucle_temporizador_quantum(void *arg){
         buffer_agregar_uint32(&paquete_fin.payload, temporizador->pid);
 
         t_cpu_info *cpu = cpu_info_por_id(temporizador->id_cpu);
-        if(cpu != NULL && cpu->socket_interrupcion != -1)
+
+        if(cpu == NULL){
+            liberar_paquete(&paquete_fin);
+            free(temporizador);
+            return NULL;
+        }
+
+        if(cpu->socket_interrupcion != -1){
             enviar_paquete(cpu->socket_interrupcion, &paquete_fin);
+        }
+
         liberar_paquete(&paquete_fin);
 
         log_info(logger, "## (%u) - Desalojado por fin de quantum", temporizador->pid);
@@ -286,16 +310,13 @@ La idea es q sea generica con el motivo, asi tambien la podemos usar despues par
 (ej: SYSCALL_EXIT podria llamar a una version indivisual, o cierre del sistema), por ahora la uso solo BSOD */
 void finalizar_todos_los_procesos_con(const char *motivo){
 
-    //lucas(6/6): cierre interno, cambio estado a EXIT y loggeo, lo uso por cada cola via list_iterate
-    void finalizar_proceso_actual(void *elemento){
-        t_proceso *proceso_actual = elemento;
-        cambiar_estado_proceso(proceso_actual, ESTADO_EXIT);
-        log_info(logger, "## (%u) finalizó su ejecución con motivo de %s", proceso_actual->pid, motivo);
-    }
-    //lucas(6/6): cola NEW, los q estaban esperando ser planificados -----------------------------------------
+    motivo_finalizacion = motivo;
+    
+    //lucas(6/6): cola NEW, los q estaban esperando ser planificados
     pthread_mutex_lock(&mutex_cola_new);
-    list_iterate(cola_new, finalizar_proceso_actual);//commons, similar al list_destroy_and_destroy_elements 
+    list_iterate(cola_new, finalizar_proceso_actual); //commons, similar al list_destroy_and_destroy_elements 
     pthread_mutex_unlock(&mutex_cola_new);
+
     //lucas(6/6): cola READY ----------------------------------------- ----------------------------------------
     //si el algoritmo es CMN tengo N colas, sino tengo 1 sola (FIFO/RR)
     if(strcmp(planificador_algoritmo, "CMN") == 0){
@@ -303,25 +324,24 @@ void finalizar_todos_los_procesos_con(const char *motivo){
             t_list *cola_de_prioridad = list_get(colas_ready_cmn, i);
             list_iterate(cola_de_prioridad, finalizar_proceso_actual);
         }
-    } else {
+    }else{
         pthread_mutex_lock(&mutex_cola_ready);
         list_iterate(cola_ready, finalizar_proceso_actual);
         pthread_mutex_unlock(&mutex_cola_ready);
     }
-    //lucas(6/6): cola NEW, los q estan esperando IO o MUTEX -----------------------------------------
+
+    //lucas(6/6): cola NEW, los q estan esperando IO o MUTEX 
     pthread_mutex_lock(&mutex_cola_blocked);
     list_iterate(cola_blocked, finalizar_proceso_actual);
     pthread_mutex_unlock(&mutex_cola_blocked);
+
     //lucas(6/6): procesos en EXEC, estos viven en el dictionary procesos_en_exec (no en una lista)
     //hago un wrapper distinto porq dictionary_iterator pasa (clave, valor), distinto a list_iterate q pasa solo (valor)
     pthread_mutex_lock(&mutex_exec);
-    void finalizar_proceso_del_dict(char *clave, void *elemento){ 
-        finalizar_proceso_actual(elemento); //ignoro la clave (que era el id_cpu como string)
-    }
-    dictionary_iterator(procesos_en_exec, finalizar_proceso_del_dict);   //commons xd
+    dictionary_iterator(procesos_en_exec, finalizar_proceso_del_dict);
     pthread_mutex_unlock(&mutex_exec);
+};
 
-}
 // ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ TIMER DE SUSPENSION (BLOCK --> SUSP. BLOCK)~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /*lucas(6/6): cita " por cada Proceso que entre al estado BLOCK, se deberá esperar un tiempo determinado por archivo de
  configuración. Si al transcurrir dicho tiempo el Proceso aún continúa en estado BLOCK, se lo deberá mover al estado SUSP. BLOCK" 
@@ -336,10 +356,16 @@ static void *bucle_timer_suspension(void *arg){
     //lucas(6/6):chequeo si el proceso TODAVIA esta en cola_blocked. si si --> suspender, si no --> fantasma xd  
     pthread_mutex_lock(&mutex_cola_blocked);
     //uso list_remove_by_condition de commons (mismo patron q en sacar_de_blocked_por_pid
-    bool coincide_con_pid_temporizador(void *elemento) {
-        return ((t_proceso *)elemento)->pid == temporizador->pid;
+    t_proceso *proceso = NULL;
+
+    for(int i = 0; i < list_size(cola_blocked); i++){
+        t_proceso *aux = list_get(cola_blocked, i);
+
+        if(aux->pid == temporizador->pid){
+            proceso = list_remove(cola_blocked, i);
+            break;
+        }
     }
-    t_proceso *proceso = list_remove_by_condition(cola_blocked, coincide_con_pid_temporizador);
     pthread_mutex_unlock(&mutex_cola_blocked);
 
     if(proceso != NULL){
