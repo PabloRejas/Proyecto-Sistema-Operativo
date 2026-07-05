@@ -51,7 +51,7 @@ void asignar_a_exec(char *cpu_id, t_proceso *proceso);
 void registrar_cpu(int id_cpu, int socket_datos);
 t_cpu_info *cpu_info_por_id(int id_cpu);
 bool cpu_esta_libre(int id_cpu);
-
+t_proceso *buscar_en_blocked_por_pid(uint32_t pid);
 //~~~~~~~~~~~~~~~~~ (26/5) IOS CONECTADAS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 //lucas(26/5): igual q t_cpu_info pero para los IOS (STIND/STOUT/SLEEP)
 typedef struct{

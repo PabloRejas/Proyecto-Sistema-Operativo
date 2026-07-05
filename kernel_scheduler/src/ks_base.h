@@ -1,5 +1,6 @@
 #ifndef __KS_BASE_H__
 #define __KS_BASE_H__
+#include <semaphore.h>
 
 #include "../../utils/src/utils/conexion.h"
 #include <pthread.h>

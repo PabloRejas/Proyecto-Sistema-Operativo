@@ -15,12 +15,14 @@ t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad) {
     nuevo->momento_suspension = 0;
     nuevo->path_instrucciones = NULL;
     nuevo->id_cpu_origen = -1;
+    sem_init(&nuevo->sem_en_blocked, 0, 0); //inicializar en 0 (bloqueante)
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
     return nuevo;
 }
 
 void destruir_proceso(t_proceso *proceso) { //Lucas: para mejor claridad nomas
-    if (proceso == NULL) return;
+    //if (proceso == NULL) return;
+    sem_destroy(&proceso->sem_en_blocked); //libero el semaforo del proceso
     free(proceso->path_instrucciones);
     free(proceso);
 }
