@@ -14,6 +14,8 @@ bool flag_planificacion_pausada = false;
 // al principio de READY segun el tp
 static t_list *procesos_desalojados_compactacion = NULL;
 static void solicitar_suspension_a_km(uint32_t pid);
+// Marcos(8/7): Necesita ser variable global porque si se pasa como parámetro de
+// finalizar_proceso_actual no se puede usar en list_iterate
 static const char *motivo_finalizacion = NULL;
 
 static void finalizar_proceso_actual(void *elemento){
@@ -25,6 +27,7 @@ static void finalizar_proceso_actual(void *elemento){
              motivo_finalizacion);
 }
 
+// Marcos(8/7): Da miedo esta función, es un TODO???
 static void finalizar_proceso_del_dict(char *clave, void *elemento){
     (void) clave;
     finalizar_proceso_actual(elemento);
@@ -45,8 +48,8 @@ void cambiar_estado_proceso(t_proceso *proceso, estado_proceso nuevo_estado) {
 static void *bucle_planificador(void *arg){ //no creo que lo usemos en otro lado
     (void)arg; //pthread_create me exigia void*(*)(void*), pero no usamos arg xd, igual creo que se ouede mejorar
     while(1){
-        planificar_largo_plazo(); 
-        planificar_corto_plazo();   
+        planificar_largo_plazo();
+        planificar_corto_plazo();
         usleep(50000); //50ms para que no se coma la CPU al pedo, igual en el tp no se emnciona ningun valor 
     }
     return NULL;
@@ -56,7 +59,7 @@ void iniciar_hilo_planificador(void){
     pthread_t hilo_planificador;
     pthread_create(&hilo_planificador, NULL, bucle_planificador, NULL);
     pthread_detach(hilo_planificador);  //le decimos al sistema que se libere solo cuando termine, no vamos a hacer join (igual el while(1) nunca termina xd)
-    log_info(logger, "Hilo planificador iniciado"); //para el debugging nomas
+    log_debug(logger, "Hilo planificador iniciado"); //para el debugging nomas
 }
 
 // ~~~~~~~~~~~~~~~~~~~~~~~~ P. LARHO PLAZO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -358,6 +361,7 @@ static void *bucle_timer_suspension(void *arg){
     //uso list_remove_by_condition de commons (mismo patron q en sacar_de_blocked_por_pid
     t_proceso *proceso = NULL;
 
+    // Marcos(8/7): list_find? igual así funciona xd
     for(int i = 0; i < list_size(cola_blocked); i++){
         t_proceso *aux = list_get(cola_blocked, i);
 
@@ -376,6 +380,7 @@ static void *bucle_timer_suspension(void *arg){
         //cambio estado y lo meto en la cola de suspendidos
         cambiar_estado_proceso(proceso, ESTADO_SUSP_BLOCKED);  //emite el log "Pasa del estado..." :P
         proceso->momento_suspension = time(NULL);   //lucas(6/6): para ordenar despues en cola_susp_ready
+                                                    //Marcos(8/7): dado que usamos FIFO, hace falta? (igual mejor que sobren checks a que falten xd)
         agregar_a_susp_blocked(proceso); 
     }
     free(temporizador);   

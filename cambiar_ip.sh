@@ -4,8 +4,10 @@
 
 if [ $# != 2 ] ; then
     echo "Cambia la IP en todos los configs a la vez"
-    echo "Uso:     $0 [CLAVE]             [VALOR]"
-    echo "Ejemplo: $0 IP_KERNEL_SCHEDULER 10.10.10.4"
+    echo "    Uso:     $0 [CLAVE]             [VALOR]"
+    echo "    Ejemplo: $0 IP_KERNEL_SCHEDULER 10.10.10.4"
+    echo "Como que también sirve para otros fines xd"
+    echo "    Ejemplo: $0 LOG_LEVEL           DEBUG"
     exit 1
 fi
 

@@ -2,7 +2,7 @@
 #define __KS_BASE_H__
 #include <semaphore.h>
 
-#include "../../utils/src/utils/conexion.h"
+#include <utils/conexion.h>
 #include <pthread.h>
 #include <utils/base.h>
 #include <commons/collections/dictionary.h>

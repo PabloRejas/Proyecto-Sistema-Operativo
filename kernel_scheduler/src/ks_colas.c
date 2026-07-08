@@ -77,7 +77,7 @@ void agregar_a_blocked(t_proceso *proceso){
 
 t_proceso *sacar_de_ready(void){
     pthread_mutex_lock(&mutex_cola_ready);
-    t_proceso *p = list_remove(cola_ready, 0);
+    t_proceso *p = list_is_empty(cola_ready) ? NULL : list_remove(cola_ready, 0);
     pthread_mutex_unlock(&mutex_cola_ready);
     return p;
 }
@@ -242,7 +242,7 @@ void inicializar_colas_cmn(t_config *config){
     for(uint32_t i = 0; i < cantidad_colas_cmn; i++){
         list_add(colas_ready_cmn, list_create());
     }
-    log_info(logger, "CMN inicializado con %u colas", cantidad_colas_cmn);
+    log_debug(logger, "CMN inicializado con %u colas", cantidad_colas_cmn);
 }
 
 void agregar_a_ready_cmn(t_proceso *proceso){
@@ -418,7 +418,7 @@ void registrar_socket_interrupciones(uint32_t id_cpu, int socket_interrupciones)
         t_cpu_info *cpu_info = list_get(cpus_conectadas, indice);
         if(cpu_info->id_cpu == id_cpu){
             cpu_info->socket_interrupcion = socket_interrupciones;
-            log_info(logger, "CPU %u: socket de interrupciones registrado", id_cpu);
+            log_debug(logger, "CPU %u: socket de interrupciones registrado", id_cpu);
             break;
         }
     }

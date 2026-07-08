@@ -28,10 +28,10 @@ void inicializar_kernel_scheduler(int argc, char **argv) {
     lista_mutexes = dictionary_create();
 
     //lucas: para el debugging xd
-    log_info(logger, "Algoritmo: %s | quantum: %u", planificador_algoritmo, quantum_rr);
+    log_debug(logger, "Algoritmo: %s | quantum: %u", planificador_algoritmo, quantum_rr);
 
     suspension_timeout = config_get_int_value(config, "SUSPENSION_TIMEOUT");
-    log_info(logger, "SUSPENSION_TIMEOUT cargado: %u ms", suspension_timeout);
+    log_debug(logger, "SUSPENSION_TIMEOUT cargado: %u ms", suspension_timeout);
 
     char *valor = config_get_string_value(config, "QUEUE_PREEMPTION");
     desalojo_entre_colas = (valor != NULL && strcmp(valor, "TRUE") == 0);
