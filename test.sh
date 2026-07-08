@@ -5,11 +5,51 @@
 # Script para ejecutar todos los módulos a la vez desde la misma terminal
 # (y que se puedan conectar entre ellos)
 
-# Por defecto, se ejecuta solo 1 CPU. Se pueden agregar más CPUs ejecutando esto como:
-#    N_CPUS=[número] ./test.sh [path proceso inicial]
-#
-# También se puede ejecutar cada módulo con valgrind:
-#    VALGRIND_CMD='[linea de comandos de valgrind]' N_CPUS=[número] ./test.sh [...]
+# ./test.sh --help
+if [[ $1 == "--help" ]] ; then
+    cat <<EOF
+Uso: [variables de entorno] ./test.sh [path proceso inicial]
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ VARIABLES DE ENTORNO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    Por defecto, se ejecuta solo 1 CPU. Se pueden agregar más CPUs ejecutando
+    esto como:
+       N_CPUS=[número] ./test.sh [path proceso inicial]
+
+    También se puede ejecutar cada módulo con valgrind:
+       VALGRIND_CMD='[linea de comandos de valgrind]' N_CPUS=[] ./test.sh [...]
+
+    BUSCAR_CONFIG: abre el .config que contenga el string especificado en el
+                   nombre de archivo. Si hay más de una coincidencia, se rompe
+                   todo :P
+
+    MEMORY_STICKS: lista separada por coma de los tamaños de cada memory stick.
+                   La cantidad de elementos de esta lista indica la cantidad de
+                   memory sticks que se van a ejecutar
+
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ EJEMPLOS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    Para correr la prueba base:
+        MEMORY_STICKS=256 N_CPUS=1 BUSCAR_CONFIG=base ./test.sh PLANI_PRE_0.prc
+
+    "    "    "    "    " planificación corto plazo:
+        MEMORY_STICKS=256 N_CPUS=1 BUSCAR_CONFIG=pcp ./test.sh PCP.prc
+
+    "    "    "    "    " memoria:
+        MEMORY_STICKS=16,32  N_CPUS=1 BUSCAR_CONFIG=mem ./test.sh PLANI_MEM.prc
+        MEMORY_STICKS=64,128 N_CPUS=1 BUSCAR_CONFIG=mem ./test.sh PLANI_MEM.prc
+
+    "    "    "    "    " planificación mediano plazo:
+        MEMORY_STICKS=16,16  N_CPUS=1 BUSCAR_CONFIG=pmp ./test.sh PMP.prc
+        MEMORY_STICKS=32,64  N_CPUS=1 BUSCAR_CONFIG=pmp ./test.sh PMP.prc
+
+    "    "    "    "    " herencia de prioridades:
+        MEMORY_STICKS=16,16  N_CPUS=1 BUSCAR_CONFIG=php ./test.sh PHP.prc
+
+EOF
+    exit 1
+fi
+
 
 # Array de los procesos hijos que esta shell genera
 declare -a procesos_hijos
@@ -23,10 +63,19 @@ function ejecutar () {
     shift 1
 
     ejecutable="bin/$modulo"
-    config="configs/$modulo.config"
+    config=""
 
     # Cambiar al directorio del módulo
     pushd "$modulo" > /dev/null
+
+    if [[ -v BUSCAR_CONFIG ]] ; then
+        # con grep -v excluyo al config que tenga el nombre del módulo
+        # (lo agregué porque tuve problemas entre *mem*.config y kernel_memory.config)
+        config="$(find configs -type f -name *$BUSCAR_CONFIG*.config | grep -v "$modulo")"
+    fi
+    if [[ $config == "" ]] ; then
+        config="configs/$modulo.config"
+    fi
 
     # Ejecutar el módulo con sus parámetros de consola (en segundo plano gracias al &)
     if [[ ! -v VALGRIND_CMD ]] ; then
@@ -101,8 +150,15 @@ ejecutar kernel_scheduler "$SCRIPT"
 
 sleep 0.5
 
-ejecutar memory_stick 4
-ejecutar memory_stick 1024
+if [[ ! -v MEMORY_STICKS ]] ; then
+    MEMORY_STICKS=4,1024
+fi
+IFS=, read -r -a tamanios_memory_stick <<< "$MEMORY_STICKS"
+
+for tamanio in "${tamanios_memory_stick[@]}"
+do
+    ejecutar memory_stick $tamanio
+done
 sleep 0.5
 
 # Ejecutar la cantidad de CPUs que se pidió
