@@ -96,6 +96,9 @@ void liberar_mmu() {
     for (uint32_t i = 0; i < nro_memory_sticks; i++)
         free(memory_sticks[i].puerto);
     free(memory_sticks);
+
+    nro_memory_sticks = 0;
+    memory_sticks = NULL;
 }
 
 // Busca el memory stick que contenga en su interior a la palabra
