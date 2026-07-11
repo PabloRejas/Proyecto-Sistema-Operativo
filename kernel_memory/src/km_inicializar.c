@@ -7,7 +7,7 @@ char *path_base_scripts = NULL;
 char* algoritmo_asignacion;
 int retardo_instruccion = 0;
 int retardo_compactacion = 0;
-
+uint32_t tamanio_maximo_segmento = 0;
 
 void inicializar_kernel_memory(int argc, char **argv) {
     // se ignora SIGPIPE para que cuando un socket se cierre mientras
@@ -27,7 +27,7 @@ void inicializar_kernel_memory(int argc, char **argv) {
     char *puerto = config_get_string_value(config, "PUERTO_ESCUCHA");
     // Marcos: TODO: Almacenar el seg_max_size para luego pasárselo a la CPU en el momento del handshake.
     // Marcos: TODO: *TAL VEZ* habría que validar que no se intente crear un segmento de tamaño mayor a SEG_MAX_SIZE ??
-    int seg_max_size = config_get_int_value(config, "SEGMENT_MAX_SIZE");
+    tamanio_maximo_segmento = config_get_int_value(config, "SEGMENT_MAX_SIZE");
     algoritmo_asignacion = config_get_string_value(config, "ALLOCATION_STRATEGY");
     retardo_instruccion = config_get_int_value(config, "INSTRUCTION_DELAY");
     retardo_compactacion = config_get_int_value(config, "COMPACTION_DELAY");
@@ -39,7 +39,7 @@ void inicializar_kernel_memory(int argc, char **argv) {
         path_base_scripts = config_get_string_value(config, "SCRIPTS_BASEPATH");
     }
 
-    log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", seg_max_size, algoritmo_asignacion);
+    log_info(logger, "Configuración cargada: SEGMENT_MAX_SIZE=%u, STRATEGY=%s", tamanio_maximo_segmento, algoritmo_asignacion);
     log_info(logger, "Delays: INSTRUCTION=%d, COMPACTION=%d", retardo_instruccion, retardo_compactacion);
 
     socket_servidor = iniciar_servidor(puerto);

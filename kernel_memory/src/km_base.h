@@ -24,6 +24,7 @@ extern uint32_t tamanio_bloque; //del swap
 extern uint32_t tamanio_swap_total;
 //estructuras del Kernel Memory 
 extern char *path_base_scripts; // del config: SCRIPTS_BASEPATH
+extern uint32_t tamanio_maximo_segmento; // del config: SEGMENT_MAX_SIZE
 //se manejo los bloques de swap como un bitmap, donde cada bit representa un bloque de swap, y su valor indica si el bloque está libre (0) o ocupado (1)
 extern t_bitarray* bitmap_swap;
 extern char* algoritmo_asignacion; //BEST FIT o WORST FIT, del config: ALLOCATION_STRATEGY

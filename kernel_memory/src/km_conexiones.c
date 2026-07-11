@@ -31,8 +31,7 @@ void atender_cliente(t_socket_e_ip cliente) {
             uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
             log_info(logger, "CPU ID: %d Conectada", id_cpu);
 
-            // TODO: cargar del config
-            uint32_t seg_max_size = 256;
+            uint32_t seg_max_size = tamanio_maximo_segmento;
 
             // Enviarle a CPU el seg_max_size
             Paquete respuesta = { .operacion = HANDSHAKE_OK };

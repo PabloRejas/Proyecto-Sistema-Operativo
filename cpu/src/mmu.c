@@ -127,7 +127,8 @@ static int conectar_ms(uint32_t indice_ms) {
     }
     enviar_paquete(socket, &paq);
     liberar_paquete(&paq);
-
+    
+    recibir_handshake(socket);  // para q reciba el handshake ok y no quede bloqueado en el recv() de la CPU
     return socket;
 }
 
