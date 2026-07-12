@@ -17,14 +17,28 @@ static uint32_t nuevo_puerto_para_memory_stick() {
     pthread_mutex_unlock(&mutex);
     return puerto;
 }
-void atender_cliente(t_socket_e_ip cliente) {
+// Maneja la desconexión de un Memory Stick y notifica al Kernel Scheduler si es necesario y de paso lo desacoplo extrayendo lògica
+void manejar_desconexion_memory_stick(int socket_ms) {
+    desregistrar_memory_stick(socket_ms);
+    if (socket_kernel_scheduler != -1) {
+        log_error(logger, "## Memoria corrupta — avisando al Kernel Scheduler");
+        Paquete aviso;
+        aviso.operacion = MEMORIA_CORRUPTA;
+        crear_buffer(&aviso.payload);
+        enviar_paquete(socket_kernel_scheduler, &aviso);
+        destruir_buffer(&aviso.payload);
+    } else {
+        log_error(logger, "## Memoria corrupta pero KS no conectado");
+    }
+}
+bool atender_cliente(t_socket_e_ip cliente) {
 
     bool es_memory_stick = false; //es una variable q indica si el cliente que se conectó es un Memory Stick, para saber si tengo que avisar al KS en caso de desconexión
     Paquete handshake;
 
     if (!recibir_paquete(cliente.socket, &handshake)) {
         liberar_conexion(cliente.socket);
-        return;
+        return false;
     }
     switch (handshake.operacion) {
         case HANDSHAKE_CPU: {
@@ -93,8 +107,9 @@ void atender_cliente(t_socket_e_ip cliente) {
             } else {
                 log_warning(logger, "## KS no conectado aun, se avisara cuando se conecte");
             }
+            liberar_paquete(&handshake);
+            return false;
 
-            break;
         case HANDSHAKE_SWAP:
             tamanio_bloque     = buffer_leer_uint32(&handshake.payload);
             tamanio_swap_total = buffer_leer_uint32(&handshake.payload);
@@ -120,7 +135,7 @@ void atender_cliente(t_socket_e_ip cliente) {
             log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
             liberar_paquete(&handshake);
             liberar_conexion(cliente.socket);
-            return;
+            return false;
     }
     liberar_paquete(&handshake);
 
@@ -128,21 +143,7 @@ void atender_cliente(t_socket_e_ip cliente) {
         Paquete recibido;
         bool ok = recibir_paquete(cliente.socket, &recibido);
         if (!ok) {
-            if (es_memory_stick) {
-
-                desregistrar_memory_stick(cliente.socket);
-                if (socket_kernel_scheduler != -1) {
-
-                    log_error(logger, "## Memoria corrupta — avisando al Kernel Scheduler");
-                    Paquete aviso;
-                    aviso.operacion = MEMORIA_CORRUPTA;
-                    crear_buffer(&aviso.payload);
-                    enviar_paquete(socket_kernel_scheduler, &aviso);
-                    destruir_buffer(&aviso.payload);
-                } else {
-                    log_error(logger, "## Memoria corrupta pero KS no conectado");
-                }
-            }
+            if (es_memory_stick) manejar_desconexion_memory_stick(cliente.socket);
             break;
         }
 
@@ -265,14 +266,17 @@ void atender_cliente(t_socket_e_ip cliente) {
         liberar_paquete(&recibido);
                 
     }
+    return true;
 }
 
 
 void* thread_atender_cliente(void *arg) {
     t_socket_e_ip cliente = *(t_socket_e_ip*)arg;
     free(arg);
-    atender_cliente(cliente);
-    liberar_conexion(cliente.socket);
+    bool corresponde_cerrar = atender_cliente(cliente);
+    if (corresponde_cerrar) {
+        liberar_conexion(cliente.socket);
+    }
     return NULL;
 }
 

@@ -923,14 +923,22 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
         buffer_agregar(&peticion.payload, (uint8_t*)bytes_a_escribir + bytes_escritos, a_escribir);
 
         log_debug(logger, "## [ESCRITURA EN MEMORY STICK] direccion_en_stick=%u bytes=%u socket_stick=%d",dir_local, a_escribir, stick->socket);
-        enviar_paquete(stick->socket, &peticion);
+        if (!enviar_paquete(stick->socket, &peticion)) {
+            liberar_paquete(&peticion);
+            manejar_desconexion_memory_stick(stick->socket);
+            pthread_mutex_unlock(&mutex_memoria);
+            return false;
+        }
         liberar_paquete(&peticion);
 
         // Recibir confirmacion de escritura del ms
         Paquete respuesta;
-        esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket);
+        if (!esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket)) {
+            manejar_desconexion_memory_stick(stick->socket);
+            pthread_mutex_unlock(&mutex_memoria);
+            return false;
+        }
         liberar_paquete(&respuesta);
-
         bytes_escritos += a_escribir;
         dir_actual += a_escribir;
         restante -= a_escribir;
@@ -1004,12 +1012,25 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_fisica, uint32_t tamanio, bo
         buffer_agregar_uint32(&peticion.payload, a_leer);
 
         log_debug(logger, "## [LECTURA EN MEMORY STICK] direccion_en_stick=%u bytes=%u socket_stick=%d",dir_local, a_leer, stick->socket);
-        enviar_paquete(stick->socket, &peticion);
+        if (!enviar_paquete(stick->socket, &peticion)) {
+            liberar_paquete(&peticion);
+            manejar_desconexion_memory_stick(stick->socket);
+            free(buffer_resultado);
+            *error_acceso = true;
+            pthread_mutex_unlock(&mutex_memoria);
+            return NULL;
+        }
         liberar_paquete(&peticion);
 
         // Recepcion de los datos enviados por el ms
         Paquete respuesta;
-        esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket);
+        if (!esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket)) {
+            manejar_desconexion_memory_stick(stick->socket);
+            free(buffer_resultado);
+            *error_acceso = true;
+            pthread_mutex_unlock(&mutex_memoria);
+            return NULL;
+        }
         buffer_leer(&respuesta.payload, destino_actual, a_leer);
         liberar_paquete(&respuesta);
         
@@ -1167,8 +1188,11 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
 
         // Esperar respuesta de la lectura del stick
         Paquete respuesta;
-        esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket);
-
+         if (!esperar_paquete(&respuesta, EXITO_LECTURA, stick->socket)) {
+            manejar_desconexion_memory_stick(stick->socket);
+            free(buffer);
+            return;
+        }
         // Copiar los datos del paquete al buffer temporal
         buffer_leer(&respuesta.payload, (uint8_t*)buffer+leidos, a_leer);
         liberar_paquete(&respuesta);
@@ -1209,7 +1233,11 @@ static void copiar_memoria_fisica(uint32_t origen_global, uint32_t destino_globa
 
         // Esperar confirmacion de escritura del stick
         Paquete respuesta;
-        esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket);
+        if (!esperar_paquete(&respuesta, EXITO_ESCRITURA, stick->socket)) {
+            manejar_desconexion_memory_stick(stick->socket);
+            free(buffer);
+            return;
+        }
         liberar_paquete(&respuesta);
 
         escritos += a_escribir;

@@ -42,7 +42,6 @@ void operacion_escribir(int socket, Paquete* paquete) {
 
     log_info(logger, "## Escritura de %u bytes", tamanio);
  
-    //Para que no loguee error de handshake lo dejo comentado
     Paquete respuesta;
     respuesta.operacion = EXITO_ESCRITURA;
     crear_buffer(&respuesta.payload);

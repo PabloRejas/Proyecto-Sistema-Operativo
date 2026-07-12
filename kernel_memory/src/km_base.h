@@ -138,6 +138,7 @@ void* leer_memoria(uint32_t pid, uint32_t direccion_logica, uint32_t tamanio, bo
 //Calculo el tamaño total de memoria principal/fisica y se lo envio al Kernel Scheduler
 void avisar_tamanio_total(int socket_kernel_scheduler);
 
+void manejar_desconexion_memory_stick(int socket_ms);
 //~~~~~~~~~~~~~~~~~~~~~~~CREACION DE SEGMENTO ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 //creo un segmento para un proceso dado su PID, el ID del segmento y su tamaño, calculo la base global del segmento a crear, lo agrego a la tabla de segmentos del proceso y actualizo la lista de huecos de memoria disponibles
