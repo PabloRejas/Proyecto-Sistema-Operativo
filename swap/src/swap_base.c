@@ -125,7 +125,7 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
                 Paquete respuesta;
 
-                respuesta.operacion = LEER_BLOQUE_SWAP;
+                respuesta.operacion = OK_SWAP;
 
                 crear_buffer(&respuesta.payload);
 
