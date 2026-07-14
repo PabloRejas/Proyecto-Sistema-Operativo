@@ -407,7 +407,19 @@ while(1){
         
             t_proceso *proceso_hijo = crear_proceso(nuevo_pid, prioridad_hijo);
             proceso_hijo->path_instrucciones = strdup(path_archivo);
-            agregar_a_new(proceso_hijo);
+
+            //bloquea hasta que KM confirme (PROCESO_CREADO_OK). Antes se
+            // mandaba el paquete y enseguida se hacía agregar_a_new, entonces
+            // si el padre hacía EXIT justo después, el hijo llegaba a EXEC y
+            // la CPU pedía su instrucción 0 antes de que KM lo tuviera creado.
+            bool ok = solicitar_creacion_proceso_a_memoria(proceso_hijo, path_archivo);
+            if (!ok) {
+                log_error(logger, "KM no pudo crear el proceso %u (INIT_PROC), se descarta", nuevo_pid);
+                destruir_proceso(proceso_hijo);
+            } else {
+                agregar_a_new(proceso_hijo);
+                //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
+            }
             //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
         
             //lucas(26/5):le aviso a KM q tambien lo cree de su lado, sino cuando la CPU le pida instrucciones explota
@@ -612,6 +624,19 @@ void *atender_kernel_memory(void *sin_uso){
             flag_planificacion_pausada = false;
             //lucas(27/5): los procesos desalojados se ponen al principio de READY segun el TP
             replanificar_procesos_desalojados();
+            break;
+        }
+        case PROCESO_CREADO_OK: {
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            uint32_t resultado = buffer_leer_uint32(&paquete.payload); // 0 = ok, 1 = fallo
+
+            t_proceso *proceso = sacar_de_pendientes_creacion_km_por_pid(pid);
+            if (proceso == NULL) {
+                log_warning(logger, "PROCESO_CREADO_OK de pid %u pero no estaba en pendientes de creacion", pid);
+                break;
+            }
+            proceso->creado_en_km_ok = (resultado == 0);
+            sem_post(&proceso->sem_creado_en_km); //destraba el sem_wait de solicitar_creacion_proceso_a_memoria
             break;
         }
         case RESPUESTA_SEGMENTO: {

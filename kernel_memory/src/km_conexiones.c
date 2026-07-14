@@ -183,15 +183,35 @@ bool atender_cliente(t_socket_e_ip cliente) {
 
                 manejar_lectura(cliente.socket, &recibido);
                 break;
+             
                 
-            case CREAR_PROCESO: {
+             case CREAR_PROCESO: {
+                uint32_t pid = buffer_leer_uint32(&recibido.payload);
+                char* path = buffer_leer_string(&recibido.payload);
+                t_proceso* proceso_creado = crear_proceso(pid, path);
+                free(path); // ←[muy sus esa flecha perfecta xd "<--"] obligatorio, buffer_leer_string hace malloc
+
+                // aviso al KS si pude o no crear el proceso, asi NO lo manda a
+                // READY/EXEC antes de que yo termine de registrarlo
+                // el KS a veces mandaba
+                // la primera instrucción del hijo antes de que yo lo tuviera
+                // en el diccionario -> "PID no encontrado")
+                Paquete respuesta;
+                crear_paquete(&respuesta, PROCESO_CREADO_OK);
+                buffer_agregar_uint32(&respuesta.payload, pid);
+                buffer_agregar_uint32(&respuesta.payload, proceso_creado != NULL ? 0 : 1);
+                enviar_paquete(cliente.socket, &respuesta);
+                liberar_paquete(&respuesta);
+                break;
+            }   
+            /*case CREAR_PROCESO: {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 char* path = buffer_leer_string(&recibido.payload);
                 crear_proceso(pid, path);
                 free(path); // ←[muy sus esa flecha perfecta xd "<--"] obligatorio, buffer_leer_string hace malloc
                 break;
             }
-
+            */
             case SUSPENDER_PROCESO: {
                 uint32_t pid = buffer_leer_uint32(&recibido.payload);
                 suspender_proceso(pid);

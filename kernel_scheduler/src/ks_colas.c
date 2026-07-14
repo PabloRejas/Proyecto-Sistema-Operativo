@@ -122,6 +122,33 @@ t_proceso *buscar_en_blocked_por_pid(uint32_t pid) {
     pthread_mutex_unlock(&mutex_cola_blocked);
     return resultado;
 }
+t_list *cola_pendientes_creacion_km = NULL;
+pthread_mutex_t mutex_pendientes_creacion_km = PTHREAD_MUTEX_INITIALIZER;
+
+//Añade el proceso a la cola de pendientes de creacion a KM
+void agregar_a_pendientes_creacion_km(t_proceso *proceso) {
+    pthread_mutex_lock(&mutex_pendientes_creacion_km);
+    if (cola_pendientes_creacion_km == NULL) cola_pendientes_creacion_km = list_create();
+    list_add(cola_pendientes_creacion_km, proceso);
+    pthread_mutex_unlock(&mutex_pendientes_creacion_km);
+}
+
+//Busca un proceso por PID en la cola de pendientes de creacion a KM, lo saca y lo devuelve
+t_proceso *sacar_de_pendientes_creacion_km_por_pid(uint32_t pid) {
+    pthread_mutex_lock(&mutex_pendientes_creacion_km);
+    t_proceso *resultado = NULL;
+    if (cola_pendientes_creacion_km != NULL) {
+        for (int i = 0; i < list_size(cola_pendientes_creacion_km); i++) {
+            t_proceso *p = list_get(cola_pendientes_creacion_km, i);
+            if (p->pid == pid) {
+                resultado = list_remove(cola_pendientes_creacion_km, i);
+                break;
+            }
+        }
+    }
+    pthread_mutex_unlock(&mutex_pendientes_creacion_km);
+    return resultado;
+}
 /*lucas(8/5): la llama atender_cliente cuando una CPU manda HANDSHAKE_CPU, desde aca el planificador la "ve"
 sin esto la CPU se conecta pero el KS ni se entera de que existe xd*/
 void registrar_cpu(int id_cpu, int socket_datos){

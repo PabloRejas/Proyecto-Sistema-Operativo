@@ -86,4 +86,9 @@ t_proceso *sacar_de_susp_ready_por_pid(uint32_t pid);
 void registrar_socket_interrupciones(uint32_t id_cpu, int socket_interrupciones);
 extern pthread_mutex_t mutex_colas_cmn;
 
+extern t_list *cola_pendientes_creacion_km;
+extern pthread_mutex_t mutex_pendientes_creacion_km;
+void agregar_a_pendientes_creacion_km(t_proceso *proceso);
+t_proceso *sacar_de_pendientes_creacion_km_por_pid(uint32_t pid);
+
 #endif

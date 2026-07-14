@@ -14,6 +14,8 @@ t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad) {
     nuevo->quantum_restante = 0;
     nuevo->momento_suspension = 0;
     nuevo->path_instrucciones = NULL;
+    sem_init(&nuevo->sem_creado_en_km, 0, 0); //inicializar en 0 (bloqueante)
+    nuevo->creado_en_km_ok = false;
     nuevo->id_cpu_origen = -1;
     sem_init(&nuevo->sem_en_blocked, 0, 0); //inicializar en 0 (bloqueante)
     log_info(logger, "## (%d) Se crea el proceso - Estado: NEW", pid);
@@ -23,6 +25,7 @@ t_proceso *crear_proceso(uint32_t pid, uint32_t prioridad) {
 void destruir_proceso(t_proceso *proceso) { //Lucas: para mejor claridad nomas
     //if (proceso == NULL) return;
     sem_destroy(&proceso->sem_en_blocked); //libero el semaforo del proceso
+    sem_destroy(&proceso->sem_creado_en_km);
     free(proceso->path_instrucciones);
     free(proceso);
 }
@@ -40,14 +43,21 @@ char *estado_a_string(estado_proceso estado) { //para los logs
     }
 }
 
-static void solicitar_creacion_proceso_a_memoria(uint32_t pid, const char *path) {
+bool solicitar_creacion_proceso_a_memoria(t_proceso *proceso, const char *path) {
+    // lo registro ANTES de mandar el paquete, sino hay otra carrera posible
+    agregar_a_pendientes_creacion_km(proceso);
+
     Paquete paquete_crear;
     crear_paquete(&paquete_crear, CREAR_PROCESO);
-    buffer_agregar_uint32(&paquete_crear.payload, pid);
+    buffer_agregar_uint32(&paquete_crear.payload, proceso->pid);
     buffer_agregar_string(&paquete_crear.payload, path);
-    // Marcos: enviar_a_kernel_memory(&paquete_crear); (???) //Lucas: bro, te haces al capo, y sos terrible capo, te quiero amigo 
     enviar_a_kernel_memory(&paquete_crear);
     liberar_paquete(&paquete_crear);
+
+    // BLOQUEA hasta que atender_kernel_memory reciba PROCESO_CREADO_OK
+    sem_wait(&proceso->sem_creado_en_km);
+
+    return proceso->creado_en_km_ok;
 }
 
 //Lucas: basicamente el tp exige que el KS arranque con un proceso inicial (PID0) que es el padre de todos los procesos del sistema
@@ -60,7 +70,14 @@ void cargar_proceso_inicial(const char *path_archivo_instrucciones){
 
     t_proceso *proceso_inicial = crear_proceso(0, 0); //Lucas: PID = 0   , prioridad = 0 (que es la maxima en el tp)
     proceso_inicial->path_instrucciones = strdup(path_archivo_instrucciones);
+
+    
+    bool ok = solicitar_creacion_proceso_a_memoria(proceso_inicial, path_archivo_instrucciones); //Lucas: le avisamos a KM que cree el proce ahi tambien, KM tiene que cargar las instruciones en memoria para la CPU pueda pedirlas
+    if (!ok) {
+        log_error(logger, "KM no pudo crear el proceso inicial (PID 0), abortando");
+        exit(EXIT_FAILURE);
+    }
+
     agregar_a_new(proceso_inicial);
 
-    solicitar_creacion_proceso_a_memoria(0, path_archivo_instrucciones); //Lucas: le avisamos a KM que cree el proce ahi tambien, KM tiene que cargar las instruciones en memoria para la CPU pueda pedirlas
 }
