@@ -422,14 +422,6 @@ while(1){
             }
             //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
         
-            //lucas(26/5):le aviso a KM q tambien lo cree de su lado, sino cuando la CPU le pida instrucciones explota
-            Paquete paquete_crear_proceso;
-            crear_paquete(&paquete_crear_proceso, CREAR_PROCESO);
-            buffer_agregar_uint32(&paquete_crear_proceso.payload, nuevo_pid);
-            buffer_agregar_string(&paquete_crear_proceso.payload, path_archivo);
-            enviar_a_kernel_memory(&paquete_crear_proceso);
-            liberar_paquete(&paquete_crear_proceso);
-        
             free(path_archivo);
             //lucas(16/6): el padre NO cambia de estado, sigue en EXEC, pero la CPU igual se
             //desalojo (me mando su contexto y me pide el proximo pid), asi q le devuelvo
