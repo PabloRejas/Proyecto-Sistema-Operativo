@@ -39,9 +39,15 @@ void io_stdin(Paquete *paquete){
     log_info(logger, "## PID: %d - Fin de IO", pid);
 
     //Enviar respuesta al KS con IO_FINALIZADA, incluyendo el input del usuario
+
+    // Marcos(15/7) "pasamanos" para que KS recuerde dónde guardar los datos
+    uint32_t direccion = buffer_leer_uint32(&paquete->payload);
+
     Paquete resultado_io;
-    crear_paquete(&resultado_io, IO_FINALIZADA);
+    crear_paquete(&resultado_io, IO_STDIN_FINALIZADA);
     buffer_agregar_uint32(&resultado_io.payload, pid);
+    buffer_agregar_uint32(&resultado_io.payload, direccion);
+    buffer_agregar_uint32(&resultado_io.payload, cantidad);
     buffer_agregar(&resultado_io.payload, input, cantidad);
     enviar_paquete(socket_kernel_scheduler, &resultado_io);
     liberar_paquete(&resultado_io);

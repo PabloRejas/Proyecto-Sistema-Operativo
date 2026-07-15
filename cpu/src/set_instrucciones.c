@@ -210,33 +210,51 @@ void syscall_mem_free(char **operandos) {
     cpu.estado = CPU_SYSCALL_EJECUTADA;
 }
 
-static void pedir_io(const char *dispositivo, uint32_t argumento) {
+static void pedir_io(const char *dispositivo, uint32_t arg_io, uint32_t arg_km) {
     Paquete paq;
     crear_paquete(&paq, SYSCALL_IO);
     buffer_agregar_uint32(&paq.payload, cpu.identificador);
     buffer_agregar_uint32(&paq.payload, cpu.pid);
     buffer_agregar_string(&paq.payload, dispositivo);
-    buffer_agregar_uint32(&paq.payload, argumento);
+    buffer_agregar_uint32(&paq.payload, arg_io);
+    buffer_agregar_uint32(&paq.payload, arg_km);
     enviar_paquete(cpu.socket_kernel_scheduler, &paq);
     liberar_paquete(&paq);
 }
 void syscall_sleep(char **operandos) {
     uint32_t tiempo = strtoull(operandos[0], NULL, 10);
-    pedir_io("SLEEP", tiempo);
+    pedir_io("SLEEP", tiempo, 0);
     cpu.estado = CPU_SYSCALL_EJECUTADA;
 }
 void syscall_stdin(char **operandos) {
-    uint32_t direccion = strtoull(operandos[0], NULL, 10);
-    uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
-    (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
-    pedir_io("STDIN", direccion); // y el tamaño?? xd
+
+    uint32_t direccion, tamanio; {
+        uint32_t tam_registro;
+        void *dir_registro;
+
+        dir_registro = buscar_registro(operandos[0], &tam_registro);
+        direccion = leer_registro(dir_registro, tam_registro);
+
+        dir_registro = buscar_registro(operandos[1], &tam_registro);
+        tamanio = leer_registro(dir_registro, tam_registro);
+    }
+    TraduccionDeDireccion t = traducir_direccion(direccion, tamanio);
+    pedir_io("STDIN", tamanio, t.dir_fisica);
     cpu.estado = CPU_SYSCALL_EJECUTADA;
 }
 void syscall_stdout(char **operandos) {
-    uint32_t direccion = strtoull(operandos[0], NULL, 10);
-    uint32_t tamanio   = strtoull(operandos[1], NULL, 10);
-    (void)tamanio; //lucas(6/6): me tiraba warning en consola, lo silencio
-    pedir_io("STDOUT", direccion); // y el tamaño?? xd
+    uint32_t direccion, tamanio; {
+        uint32_t tam_registro;
+        void *dir_registro;
+
+        dir_registro = buscar_registro(operandos[0], &tam_registro);
+        direccion = leer_registro(dir_registro, tam_registro);
+
+        dir_registro = buscar_registro(operandos[1], &tam_registro);
+        tamanio = leer_registro(dir_registro, tam_registro);
+    }
+    TraduccionDeDireccion t = traducir_direccion(direccion, tamanio);
+    pedir_io("STDOUT", tamanio, t.dir_fisica);
     cpu.estado = CPU_SYSCALL_EJECUTADA;
 }
 

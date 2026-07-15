@@ -5,9 +5,10 @@
 #include "ks_mutex.h"  
 #include "ks_proceso.h"    
 
-static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento);
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento_io, uint32_t argumento_km);
 static void avisar_km_destruir_proceso(uint32_t pid);
 static int id_cpu_por_socket(int socket);
+static void quitar_de_bloqueados_por_fin_de_io(uint32_t pid);
 static uint32_t proximo_pid = 1;
 static pthread_mutex_t mutex_proximo_pid = PTHREAD_MUTEX_INITIALIZER;
 static pthread_mutex_t mutex_envio_kernel_memory = PTHREAD_MUTEX_INITIALIZER;
@@ -161,8 +162,10 @@ while(1){
             uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             char *dispositivo = buffer_leer_string(&paquete.payload); //lucas(26/5): STDIN/STDOUT/SLEEP
-            uint32_t argumento = buffer_leer_uint32(&paquete.payload); //tiempo (SLEEP) o direcion (STIND/STOOUT)
-            // MARCOS: falta recibir el tamaño en caso de STDIN o STDOUT, no?
+            // Marcos(15/7): Argumento que le pasamos a IO
+            uint32_t argumento_io = buffer_leer_uint32(&paquete.payload); // tiempo (SLEEP) o tamaño (STDIN/STDOUT)
+            // Marcos(15/7): Argumento que le pasamos a Kernel Memory
+            uint32_t argumento_km = buffer_leer_uint32(&paquete.payload); // ignorado (SLEEP) o dirección física (STDIN/STDOUT)
 
             log_info(logger, "## (%u) - Solicitó syscall: IO", pid);
 
@@ -177,7 +180,13 @@ while(1){
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
             iniciar_temporizador_suspension(proceso->pid);
-            despachar_io_a_dispositivo(dispositivo, proceso, argumento); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
+
+            /* Marcos(15/7): argumento_km se necesita recién al recibir
+             * IO_STDIN_FINALIZADA del dispositivo. Para no tener que guardar los
+             * datos voy a hacer un "pasamanos" con IO y él me lo dará cuando lo
+             * necesite
+             */
+            despachar_io_a_dispositivo(dispositivo, proceso, argumento_io, argumento_km); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
 
             free(dispositivo);
             break;
@@ -338,28 +347,18 @@ while(1){
         }
         //lucas(26/5): un IO termino para ese PID --> el proceso vuelve de BLOCKED a READY
         case IO_FINALIZADA: {
-       
-                    uint32_t pid = buffer_leer_uint32(&paquete.payload);
-            t_proceso *proceso = sacar_de_blocked_por_pid(pid);
-            if (proceso != NULL) {
-                log_info(logger, "## (%u) finalizó IO y pasa a READY", pid);
-                cambiar_estado_proceso(proceso, ESTADO_READY);
-                agregar_a_ready(proceso);
-                evaluar_desalojo_por_prioridad(proceso);
-                break;
-            }
-
-            proceso = sacar_de_susp_blocked_por_pid(pid);
-            if (proceso != NULL) {
-                log_info(logger, "## (%u) finalizó IO y pasa a SUSP. READY", pid);
-                cambiar_estado_proceso(proceso, ESTADO_SUSP_READY);
-                agregar_a_susp_ready(proceso);
-                // intentar desuspender ahora que hay un proceso en SUSP_READY
-                intentar_desuspender_procesos();
-                break;
-            }
-
-            log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            quitar_de_bloqueados_por_fin_de_io(pid);
+            break;
+        }
+        // Marcos(15/7): tuve que separar el fin de IO para STDIN porque acá hay que pedirle una escritura a KM antes de quitar de bloqueados al proceso
+        case IO_STDIN_FINALIZADA: {
+            uint32_t pid = buffer_leer_uint32(&paquete.payload);
+            uint32_t direccion_fisica = buffer_leer_uint32(&paquete.payload);
+            uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
+            void *datos = ((uint8_t*)paquete.payload.stream) + paquete.payload.offset;
+            log_error(logger, "TODO: escribir el resultado de STDIN en memoria: dir=%u tamaño=%u datos=%s", direccion_fisica, tamanio, (char*)datos);
+            quitar_de_bloqueados_por_fin_de_io(pid);
             break;
         }
 
@@ -498,7 +497,7 @@ while(1){
 }
 }
 //.......................... funciones auxiliares ......................
-static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento){
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento_io, uint32_t argumento_km){
     //lucas(26/5): tomamos el lock porq otra CPU puede estar agregando IOs en paralelo
     pthread_mutex_lock(&mutex_ios_conectadas);
     int socket_io = -1;
@@ -519,7 +518,8 @@ static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proc
     Paquete paquete_io;
     crear_paquete(&paquete_io, SYSCALL_IO);
     buffer_agregar_uint32(&paquete_io.payload, proceso->pid);
-    buffer_agregar_uint32(&paquete_io.payload, argumento);
+    buffer_agregar_uint32(&paquete_io.payload, argumento_io);
+    buffer_agregar_uint32(&paquete_io.payload, argumento_km);
     enviar_paquete(socket_io, &paquete_io);
     liberar_paquete(&paquete_io);
 }
@@ -546,6 +546,31 @@ static int id_cpu_por_socket(int socket) {
     pthread_mutex_unlock(&mutex_cpus_conectadas);
     return id;
 }
+
+// Marcos(15/7): Era la respuesta al recibir IO_FINALIZADA. Lo pasé a una función para separar IO_FINALIZADA de IO_STDIN_FINALIZADA y no repetir código
+static void quitar_de_bloqueados_por_fin_de_io(uint32_t pid) {
+    t_proceso *proceso = sacar_de_blocked_por_pid(pid);
+    if (proceso != NULL) {
+        log_info(logger, "## (%u) finalizó IO y pasa a READY", pid);
+        cambiar_estado_proceso(proceso, ESTADO_READY);
+        agregar_a_ready(proceso);
+        evaluar_desalojo_por_prioridad(proceso);
+        return;
+    }
+
+    proceso = sacar_de_susp_blocked_por_pid(pid);
+    if (proceso != NULL) {
+        log_info(logger, "## (%u) finalizó IO y pasa a SUSP. READY", pid);
+        cambiar_estado_proceso(proceso, ESTADO_SUSP_READY);
+        agregar_a_susp_ready(proceso);
+        // intentar desuspender ahora que hay un proceso en SUSP_READY
+        intentar_desuspender_procesos();
+        return;
+    }
+
+    log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
+}
+
 /*~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 lucas(13/6): contexto, despues del handshake nadie volvia a leer este socket, nosotros nos
 conectamos al KM (somos su cleinte), entonces atender_cliente jamas lo atendia

@@ -1,0 +1,50 @@
+MEM_ALLOC 0 32
+MEM_ALLOC 1 32
+
+SLEEP 1000
+
+SET EAX 0
+SET EBX 4
+NOOP dirección lógica, tamaño
+STDIN EAX EBX
+
+SET SI 0
+SET DI 4
+SET EAX 4
+NOOP tamaño
+COPY_MEM EAX
+
+NOOP dirección lógica, tamaño
+STDOUT EAX EBX
+
+NOOP
+NOOP Guardar 0x00ABCDEF en memoria (en el endianness de la máquina host)
+SET EAX 11259375
+SET DI 0
+MOV_OUT EAX
+NOOP
+NOOP ECX: contador  (dirección 4)
+SET ECX 10
+SET DI 4
+MOV_OUT ECX
+NOOP
+NOOP Copiar los bytes [0-3] a [8-11]
+SET DI 8
+SET AX 4
+SET SI 0
+COPY_MEM AX
+NOOP
+NOOP Copiar el EAX hacia el EDX
+MOV_OUT EAX
+MOV_IN EDX
+
+SET DI 4
+MOV_IN ECX
+SET EBX 1
+SUB ECX EBX
+MOV_OUT ECX
+JNZ ECX 5
+NOOP
+NOOP
+NOOP
+EXIT

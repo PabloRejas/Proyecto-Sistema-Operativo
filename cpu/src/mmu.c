@@ -1,5 +1,4 @@
 #include "mmu.h"
-#include "cpu.h"
 
 #include <commons/memory.h>
 
@@ -11,14 +10,7 @@ static Segmento *buscar_segmento(uint32_t id) {
     return NULL;
 }
 
-typedef struct {
-    uint32_t nro_segmento;
-    uint32_t desplazamiento;
-    uint32_t dir_fisica; // = segmento->base + desplazamiento
-    Segmento *segmento;
-} TraduccionDeDireccion;
-
-static TraduccionDeDireccion
+TraduccionDeDireccion
     traducir_direccion(uint32_t dir_logica, uint32_t tamanio_total)
 {
     TraduccionDeDireccion t;
