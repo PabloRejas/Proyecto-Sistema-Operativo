@@ -107,6 +107,7 @@ void leer_bloque(FILE* archivo, uint32_t bloque, void* infoLeida) {
 
                 crear_buffer(&respuesta.payload);
 
+                log_debug(logger, "Antes de mandar OK_SWAP");
                 enviar_paquete(socket_kernel_memory, &respuesta);
 
                 destruir_buffer(&respuesta.payload);

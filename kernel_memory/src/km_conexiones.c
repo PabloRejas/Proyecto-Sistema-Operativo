@@ -130,7 +130,9 @@ bool atender_cliente(t_socket_e_ip cliente) {
             log_info(logger, "SWAP Conectado -- Tamaño de bloque: %u - Tamaño total: %u - Bloques: %u",
                     tamanio_bloque, tamanio_swap_total, cantidad_bloques);
             enviar_handshake(cliente.socket,HANDSHAKE_OK);
-            break;
+            
+             liberar_paquete(&handshake);   
+             return false; 
         default:
             log_warning(logger, "Handshake desconocido: %d", handshake.operacion);
             liberar_paquete(&handshake);

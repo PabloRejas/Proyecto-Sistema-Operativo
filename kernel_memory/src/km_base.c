@@ -698,7 +698,8 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_fisica, uin
         log_error(logger, "Error leyendo datos para enviar a swap: dir_fisica=%u", direccion_fisica);
         return;
     }
-
+    
+    log_debug(logger, "Antes de mandar ESCRIBIR_BLOQUE_SWAP bloque=%u", numero_bloque);
     Paquete paquete;
     paquete.operacion = ESCRIBIR_BLOQUE_SWAP;
     crear_buffer(&paquete.payload);
@@ -707,8 +708,10 @@ void enviar_bloque_a_swap(uint32_t numero_bloque, uint32_t direccion_fisica, uin
     buffer_agregar(&paquete.payload, datos, cantidad_bytes);
     enviar_paquete(socket_swap, &paquete);
     destruir_buffer(&paquete.payload);
-    recibir_ok_swap();
 
+    log_debug(logger, "Paquete enviado, esperando OK_SWAP...");
+    recibir_ok_swap();
+    log_debug(logger, "OK_SWAP recibido!");
     free(datos);
 }
 // Desuspende un proceso, restaurando sus segmentos desde el SWAP
