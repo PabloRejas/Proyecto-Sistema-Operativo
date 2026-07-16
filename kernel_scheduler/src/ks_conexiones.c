@@ -365,7 +365,18 @@ while(1){
             uint32_t direccion_fisica = buffer_leer_uint32(&paquete.payload);
             uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
             void *datos = ((uint8_t*)paquete.payload.stream) + paquete.payload.offset;
-            log_error(logger, "TODO: escribir el resultado de STDIN en memoria: dir=%u tamaño=%u datos=%s", direccion_fisica, tamanio, (char*)datos);
+
+            Paquete peticion_escritura = { OP_ESCRIBIR_MEMORY_STICK };
+            buffer_agregar_uint32(&peticion_escritura.payload, pid);
+            buffer_agregar_uint32(&peticion_escritura.payload, direccion_fisica);
+            buffer_agregar_uint32(&peticion_escritura.payload, tamanio);
+            // Marcos(15/7) ¿qué pasa si el usuario no ingresó un '\0'? ¿puede pasar eso? en el contexto del TP, creo que no :D
+            buffer_agregar_string(&peticion_escritura.payload, datos);
+            enviar_a_kernel_memory(&peticion_escritura);
+            liberar_paquete(&peticion_escritura);
+
+            // EXITO_ESCRITURA y ERR_SEG_FAULT se manejan en otro lado
+
             quitar_de_bloqueados_por_fin_de_io(pid);
             break;
         }
