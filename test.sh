@@ -27,6 +27,10 @@ Uso: [variables de entorno] ./test.sh [path proceso inicial]
                    La cantidad de elementos de esta lista indica la cantidad de
                    memory sticks que se van a ejecutar
 
+    SALTEAR_STDIN: no se pueden ingresar datos en IO STDIN directamente desde
+                   este script. Para eso está esta opción, que deja a cargo al
+                   usuario para que ejecute el IO STDIN en otra consola
+
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ EJEMPLOS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
     Para correr la prueba base:
@@ -161,6 +165,18 @@ do
 done
 sleep 0.5
 
+# Los nombres de IO distinguen mayúsculas
+if [ -v SALTEAR_STDIN ] ; then
+    printf "\nPRESIONA ENTER CUANDO YA ESTÉ EJECUTANDO EL MÓDULO IO STDIN\n"
+    read
+else
+    ejecutar io "STDIN"
+fi
+ejecutar io "STDOUT"
+ejecutar io "SLEEP"
+
+ejecutar swap
+
 # Ejecutar la cantidad de CPUs que se pidió
 if [ ! -v N_CPUS ] ; then
     # Valor predeterminado
@@ -169,13 +185,6 @@ fi
 for i in $(seq 0 $((N_CPUS-1)) ) ; do
     ejecutar cpu $i
 done
-
-ejecutar io "STDIN" # Es case-insensitive (por ahora o tal vez por siempre)
-ejecutar io "STDOUT"
-ejecutar io "SLEEP"
-
-ejecutar swap
-
 
 # Esperar a que los módulos ejecutados en segundo plano finalicen
 wait
