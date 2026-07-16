@@ -100,6 +100,7 @@ bool atender_cliente(t_socket_e_ip cliente) {
 
             //Ahora que tengo su memoria y su socket puedo registrarlo en la maldita lista del maldito proceso
             registrar_memory_stick(cliente.socket, tamanio, cliente.ip, puerto_escucha);
+            free(puerto_escucha);
             
             if (socket_kernel_scheduler != -1) {
                 //aviso al Kernel Scheduler que se dispone de mas memoria, enviandole el tamaño total de memoria principal/fisica

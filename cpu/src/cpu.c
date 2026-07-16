@@ -205,6 +205,7 @@ void cpu_check_interrupt() {
     buffer_agregar_uint32(&paq.payload, i->tipo);
     enviar_paquete(cpu.socket_interrupciones, &paq);
     liberar_paquete(&paq);
+    free(i);
 
     // ...por eso ahora hay que pedirle a KS un proceso de la cola READY
     recibir_pid();

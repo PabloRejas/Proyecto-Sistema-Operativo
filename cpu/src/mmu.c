@@ -80,6 +80,7 @@ void mmu_sincronizar_memory_sticks() {
     //
     // Me sirve que estén ordenados para facilitar la división de una operación de lectura/escritura.
     qsort(memory_sticks, nro_memory_sticks, sizeof(MemoryStick), ordenamiento_memory_stick);
+    liberar_paquete(&paq);
 }
 
 void liberar_mmu() {
@@ -144,6 +145,7 @@ static void pedir_lectura(uint32_t indice_ms, void *lectura, uint32_t direccion,
         log_debug(logger, "error de lectura");
     }
     buffer_leer(&paq.payload, lectura, tamanio);
+    liberar_paquete(&paq);
     close(socket);
 }
 
@@ -165,6 +167,7 @@ static void pedir_escritura(uint32_t indice_ms, void *datos, uint32_t direccion,
         // TODO
         log_debug(logger, "error de escritura");
     }
+    liberar_paquete(&paq);
     close(socket);
 }
 
