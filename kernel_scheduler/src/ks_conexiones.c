@@ -306,6 +306,10 @@ while(1){
                 break;
             }
             proceso->id_cpu_origen = (int32_t)id_cpu; //lucas(15/6):para la vuelta en RESPUESTA_SEGMENTO
+            t_cpu_info *cpu_info = cpu_info_por_id((int)id_cpu);
+            if (cpu_info != NULL) {
+                cpu_info->esperando_memoria = true;
+            }
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
             /*lucas(4/6): le delego al KM q cree el segmento, KM elige BEST o WORST por lo que vi segun
@@ -334,6 +338,10 @@ while(1){
                 log_warning(logger, "FREE sin proceso en exec - pid %u", pid); 
                 break; }
             proceso->id_cpu_origen = (int32_t)id_cpu;
+            t_cpu_info *cpu_info = cpu_info_por_id((int)id_cpu);
+            if (cpu_info != NULL) {
+                cpu_info->esperando_memoria = true;
+            }
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
             //le delego al KM q elimine el segmento
@@ -685,12 +693,14 @@ void *atender_kernel_memory(void *sin_uso){
             int32_t id_cpu_destino = proceso->id_cpu_origen;
             proceso->id_cpu_origen = -1;
 
+            t_cpu_info *cpu = cpu_info_por_id(id_cpu_destino);
+
             if (resultado == 0) {
                 // Verificar si la CPU destino sigue disponible
-                t_cpu_info *cpu = cpu_info_por_id(id_cpu_destino);
                 if (cpu != NULL && cpu_esta_libre(id_cpu_destino)) {
                     // CPU libre — mandar el proceso directamente
                     asignar_proceso_a_cpu(id_cpu_destino, proceso);
+                    cpu->esperando_memoria = false; // Reset ONLY AFTER assigning to exec
                     Paquete envio;
                     crear_paquete(&envio, DEVOLVER_PID);
                     buffer_agregar_uint32(&envio.payload, proceso->pid);
@@ -701,12 +711,18 @@ void *atender_kernel_memory(void *sin_uso){
                 } else {
                     // CPU ocupada (fue desalojada por quantum mientras esperaba)
                     // Mandar el proceso a READY para que el planificador lo reencole
+                    if (cpu != NULL) {
+                        cpu->esperando_memoria = false;
+                    }
                     log_debug(logger, "el KM creó el segmento - pid %u, CPU %d ocupada, va a READY",
                             pid, id_cpu_destino);
                     cambiar_estado_proceso(proceso, ESTADO_READY);
                     agregar_a_ready(proceso);
                 }
             } else {
+                if (cpu != NULL) {
+                    cpu->esperando_memoria = false;
+                }
                 log_warning(logger, "el KM no pudo crear el segmento - pid %u (resultado %u)",
                             pid, resultado);
                 cambiar_estado_proceso(proceso, ESTADO_EXIT);

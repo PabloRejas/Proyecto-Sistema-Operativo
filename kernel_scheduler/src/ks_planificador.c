@@ -94,6 +94,10 @@ void planificar_corto_plazo(void) {
     for(int i = 0; i < list_size(cpus_conectadas); i++){ //lucas(8/5): iteramos cada CPU conectada y vemos si alguna esya libre
         t_cpu_info *cpu = list_get(cpus_conectadas, i);
 
+        if (cpu->esperando_memoria) {
+            continue;
+        }
+
         //convertimos el cpu_id a string porque el dictionary de commons usa strings como key
         char *clave_cpu = string_itoa(cpu->id_cpu);
 

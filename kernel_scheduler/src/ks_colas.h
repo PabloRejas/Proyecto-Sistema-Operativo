@@ -26,6 +26,7 @@ typedef struct{
     int id_cpu;
     int socket_datos;
     int socket_interrupcion;
+    bool esperando_memoria;
 } t_cpu_info;
 
 //lucas(8/5): la lista de todaas las CPUs que estan vivas, sin importar si estan ocupadas o libres
