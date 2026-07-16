@@ -24,16 +24,45 @@ void io_stdin(Paquete *paquete){
 
     //Leer input del usuario
     char *input = malloc(cantidad + 1);
-    fgets(input, cantidad + 1, stdin);
+    if (fgets(input, cantidad + 1, stdin) == NULL) {
+        log_error(logger, "error fgets() ¿EOF leído?");
+        input[0] = '\0'; // cadena vacía
+    }
+    else {
+        // Quitar el '\n' del final
+        char *puntero_newline = strchr(input, '\n');
+        if (puntero_newline) {
+            *puntero_newline = '\0';
+        } else {
+            // Marcos(16/7): Ignorar los caracteres que sobraron para que los próximos fgets() no los lean.
+            // Si el input no contiene un '\n', es porque la cadena no entraba => sobraron caracteres
+            int c;
+            do
+                c = fgetc(stdin);
+            while ( c != '\n' && c != EOF );
+        }
+    }
 
     //validaciones del input
+    //
+    // Marcos(16/7): dejo el código que estaba antes, pero creo que esto era
+    // para borrar el '\n' de la cadena, cosa que resolví de otra forma más
+    // arriba
+    /*
     size_t len = strlen(input);
     if (len > 0 && input[len - 1] == '\n') {
         input[cantidad - 1] = '\0';
+        len = strlen(input);
     }
-    if (strlen(input) < cantidad) {
-        memset(input + strlen(input), '\0', cantidad - strlen(input));
-    }
+    //*/
+    size_t len = strlen(input);
+    // Llenar con ceros el espacio libre
+    //
+    // Marcos(16/7): quité el if (len < cantidad), no hacía falta ya que memset
+    //               acepta un tamaño 0 sin problemas
+    memset(input + len, '\0', cantidad - len);
+
+    log_debug(logger, "Entrada procesada: %s", input);
 
     //loggear fin de IO
     log_info(logger, "## PID: %d - Fin de IO", pid);
@@ -89,16 +118,16 @@ void io_sleep(Paquete *paquete){
 
     // Loggear inicio de IO
     log_info(logger, "## PID: %d - Inicio de IO", pid);
-    
+
     //Loggear inicio
     log_info(logger, "## PID: %d - Haciendo sleep por %d milisegundos.", pid, tiempo);
-    
+
     //Ejecutar usleep (Se multiplica por 1000 para convertir a milisegundos)
     usleep(tiempo * 1000);
-    
+
     //Loggear fin
     log_info(logger, "## PID: %d - Fin de IO", pid);
-    
+
     //Enviar respuesta al KS con IO_FINALIZADA
     contestar_finalizacion_io(pid);
 
