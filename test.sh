@@ -129,11 +129,18 @@ printf "\nCompilación finalizada. Ejecutando...\n\n"
 trap 'echo CTRL+C detectado; matar_hijos' INT TERM HUP
 
 
+if [[ -v VALGRIND_CMD ]] ; then
+    SLEEP_TIME=6
+else
+    SLEEP_TIME=0.5
+fi
+
+
 # Ejecutar todos los módulos a la vez (en segundo plano gracias al & dentro de la función ejecutar).
 ejecutar kernel_memory
-# Luego esperar 1 segundo para "asegurarse" de que el módulo inició correctamente,
+# Luego esperar para "asegurarse" de que el módulo inició correctamente,
 # ya que todos dependen de kernel_memory
-sleep 0.5
+sleep $SLEEP_TIME
 
 # Lee el primer parámetro de consola ($1)
 if [[ $1 != "" ]] ; then
@@ -148,7 +155,7 @@ ejecutar kernel_scheduler "$SCRIPT"
 #Agrego esto aca comentado porque localmente tengo las pruebas dentro de la carpeta del repositorio
 #ejecutar kernel_scheduler ../plug-n-pray-pruebas/MEMORIA_PRE_0.prc
 
-sleep 0.5
+sleep $SLEEP_TIME
 
 if [[ ! -v MEMORY_STICKS ]] ; then
     MEMORY_STICKS=4,1024
@@ -159,7 +166,7 @@ for tamanio in "${tamanios_memory_stick[@]}"
 do
     ejecutar memory_stick $tamanio
 done
-sleep 0.5
+sleep $SLEEP_TIME
 
 # Ejecutar la cantidad de CPUs que se pidió
 if [ ! -v N_CPUS ] ; then
