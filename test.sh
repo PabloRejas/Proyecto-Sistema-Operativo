@@ -40,12 +40,10 @@ Uso: [variables de entorno] ./test.sh [path proceso inicial]
         MEMORY_STICKS=256 N_CPUS=1 BUSCAR_CONFIG=pcp ./test.sh PCP.prc
 
     "    "    "    "    " memoria:
-        MEMORY_STICKS=16,32  N_CPUS=1 BUSCAR_CONFIG=mem ./test.sh PLANI_MEM.prc
-        MEMORY_STICKS=64,128 N_CPUS=1 BUSCAR_CONFIG=mem ./test.sh PLANI_MEM.prc
+        MEMORY_STICKS=16,32,64,128  N_CPUS=1 BUSCAR_CONFIG=mem ./test.sh PLANI_MEM.prc
 
     "    "    "    "    " planificación mediano plazo:
-        MEMORY_STICKS=16,16  N_CPUS=1 BUSCAR_CONFIG=pmp ./test.sh PMP.prc
-        MEMORY_STICKS=32,64  N_CPUS=1 BUSCAR_CONFIG=pmp ./test.sh PMP.prc
+        MEMORY_STICKS=16,16,32,64  N_CPUS=1 BUSCAR_CONFIG=pmp ./test.sh PMP.prc
 
     "    "    "    "    " herencia de prioridades:
         MEMORY_STICKS=16,16  N_CPUS=1 BUSCAR_CONFIG=php ./test.sh PHP.prc
