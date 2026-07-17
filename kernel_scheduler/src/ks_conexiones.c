@@ -1,9 +1,9 @@
 #include "ks_base.h"
 #include "ks_conexiones.h"
 #include "ks_colas.h"
-#include "ks_planificador.h" 
-#include "ks_mutex.h"  
-#include "ks_proceso.h"    
+#include "ks_planificador.h"
+#include "ks_mutex.h"
+#include "ks_proceso.h"
 
 static void despachar_io_a_dispositivo(char *nombre_dispositivo, uint32_t pid, uint32_t argumento_io, uint32_t argumento_km,char* datos_a_imprimir);
 static void avisar_km_destruir_proceso(uint32_t pid);
@@ -61,7 +61,7 @@ void iniciar_servidor_kernel_scheduler(void){
 
         int *socket_para_hilo = malloc(sizeof(int));
         *socket_para_hilo = socket_cliente;
-        
+
         pthread_t hilo_atencion;
         pthread_create(&hilo_atencion, NULL, thread_atender_cliente, socket_para_hilo);
         pthread_detach(hilo_atencion);
@@ -80,7 +80,7 @@ void *thread_atender_cliente(void *arg){
 //~~~~~~~~~~~~~~~~~~~ BUCLE PRINCIPAL DEL KS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 /* lucas(26(5): atender_cliente() corre en un hilo aparte por cada CPU o IO q se conecta
 todo lo q nos mande va a terminar cmabiando el estado de algun proceso. por ejemplo:
-si me llega FIN_QUANTUM saco el proceso de exec y lo mando al final de ready otra vez 
+si me llega FIN_QUANTUM saco el proceso de exec y lo mando al final de ready otra vez
 */
 
 
@@ -136,7 +136,7 @@ while(1){
             if(proceso){
             //lucas(27/5): ojo lo q hacemos aca es replanificarlo, si estamos en compactacion (true), el proceso
             //q vuelve NO va a READY normal, va a la lista de desalojados y se hace sem_post, asi el PEDIDO_COMPACTACION
-            //se despierta cuando volvieron todas las CPUs    
+            //se despierta cuando volvieron todas las CPUs
                 if(flag_planificacion_pausada){
                     registrar_cpu_desalojada(proceso); //compactacion en curso: NO va a ready, va a la lista temporal y avisa con sem_post
                 } else {
@@ -155,7 +155,7 @@ while(1){
         SLEEP: (id_cpu, pid, "SLEEP", tiempo_ms)
         STDIN: (id_cpu, pid, "STDIN", direccion, tamanio) (evitemos ñ para el quien este leyendon esto xd / de paso quiero ver si realmente leen estos comentarios)
         STDOUT: (id_cpu, pid, "STDOUT", direccion, tamanio)
-        
+
         para el cjeckpoint 2 con el KM mock me alcanza con leer el primer uint32 (q es "arguemtno"), el resto corresponde al check3
         */
         case SYSCALL_IO: {
@@ -170,7 +170,7 @@ while(1){
             char *clave_cpu = string_itoa(id_cpu);
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
-            if(proceso == NULL){ 
+            if(proceso == NULL){
                 log_warning(logger, "SYSCALL_IO pero el pid %u no estaba en EXEC", pid);
                 free(dispositivo);
                 break;
@@ -179,35 +179,26 @@ while(1){
             agregar_a_blocked(proceso);
             iniciar_temporizador_suspension(proceso->pid);
 
-            // =========================================================================
-            // SOLUCIÓN: Separamos la lógica según el tipo de dispositivo
-            // =========================================================================
             if (strcmp(dispositivo, "STDOUT") == 0) {
-                
-                log_info(logger, "## STDOUT detectado. Solicitando lectura previa a Kernel Memory...");
+                // Para STDOUT, hay que pedirle los datos a KM y esperar un EXITO_LECTURA antes de despachar IO al dispositivo
+                log_debug(logger, "Solicitando lectura previa a Kernel Memory...");
 
-                // Creamos la petición para Kernel Memory
                 Paquete peticion_kmem;
-                crear_paquete(&peticion_kmem, OP_LEER_MEMORY_STICK); // Opcode que maneja KM
-                
+                crear_paquete(&peticion_kmem, OP_LEER_MEMORY_STICK);
                 buffer_agregar_uint32(&peticion_kmem.payload, proceso->pid);
-                buffer_agregar_uint32(&peticion_kmem.payload, argumento_km); // Dirección Física
+                buffer_agregar_uint32(&peticion_kmem.payload, argumento_km); // Dirección física
                 buffer_agregar_uint32(&peticion_kmem.payload, argumento_io); // Tamaño a leer
-                
-                // NOTA: Reemplazar 'socket_kernel_memory' por el nombre de tu variable global del socket de KM
-                enviar_paquete(socket_kernel_memory, &peticion_kmem); 
+                enviar_a_kernel_memory(&peticion_kmem);
                 liberar_paquete(&peticion_kmem);
 
                 // IMPORTANTE: Acá NO llamamos a despachar_io_a_dispositivo.
                 // Esperamos a que KM responda en el hilo "atender_kernel_memory".
-
             } else {
-                // Para STDIN y SLEEP, el comportamiento sigue igual que antes.
+                // Para SLEEP, se llama solamente a IO.
+                // Para STDIN, se llama primero a IO y luego a KM.
                 // Como no imprimen texto, les pasamos NULL al final de manera segura.
                 despachar_io_a_dispositivo(dispositivo, proceso->pid, argumento_io, argumento_km, NULL);
             }
-            // =========================================================================
-
             free(dispositivo);
             break;
         }
@@ -311,7 +302,7 @@ while(1){
                         agregar_a_susp_ready(suspendido);
                     }
                 }
-                
+
             }
             //si era NULL, nadie esperaba entonces, el mutex queda libre y nadie cambia de estado
             free(nombre_mutex);
@@ -366,7 +357,7 @@ while(1){
             cambiar_estado_proceso(proceso, ESTADO_BLOCKED);
             agregar_a_blocked(proceso);
             /*lucas(4/6): le delego al KM q cree el segmento, KM elige BEST o WORST por lo que vi segun
-            ALLOCATION_STRATEGY del config, si no hay hueco contiguo y la suma alcanza, me manda 
+            ALLOCATION_STRATEGY del config, si no hay hueco contiguo y la suma alcanza, me manda
             PEDIDO_COMPACTACION y reintenta despues xd*/
             Paquete pedido;
             crear_paquete(&pedido, CREAR_SEGMENTO);
@@ -388,7 +379,7 @@ while(1){
             t_proceso *proceso = sacar_de_exec(clave_cpu);
             free(clave_cpu);
             if(proceso == NULL){
-                log_warning(logger, "FREE sin proceso en exec - pid %u", pid); 
+                log_warning(logger, "FREE sin proceso en exec - pid %u", pid);
                 break; }
             proceso->id_cpu_origen = (int32_t)id_cpu;
             t_cpu_info *cpu_info = cpu_info_por_id((int)id_cpu);
@@ -456,11 +447,11 @@ while(1){
             //ojo: NO va a READY directo, espera a q llegue ESPACIO_LIBRE para des-suspender
             break;
         }
-        
+
         //para el debugging, el proceso no esta ni en BLOCKED ni en SUSP. BLOCKED
         log_warning(logger, "IO_FINALIZADA pero el proceso %u no esta en ninguna cola de bloqueados", pid);
          break;
-        
+
          }
         */
         /*lucas(26/5): un proceso pide crear un hijo durante su ejecucion (tipo fork())
@@ -468,16 +459,16 @@ while(1){
         por aca aca no toque procesos_en_exec ni el timer del quantum a diferencia de IO/MUTEX/EXIT*/
 
         case SYSCALL_INIT_PROC: {
-            //lucas(26/5) ojo: el orden de los campos TIENE q matchear lo q manda la CPU 
+            //lucas(26/5) ojo: el orden de los campos TIENE q matchear lo q manda la CPU
             //(id_cpu, pid_padre, path, prioridad), sino se lee todo corrupto
             uint32_t id_cpu = buffer_leer_uint32(&paquete.payload);
             uint32_t pid_padre = buffer_leer_uint32(&paquete.payload);
             char *path_archivo = buffer_leer_string(&paquete.payload);
             uint32_t prioridad_hijo = buffer_leer_uint32(&paquete.payload);
-        
+
             log_info(logger, "## (%u) - Solicitó syscall: INIT_PROC", pid_padre);
             uint32_t nuevo_pid = obtener_proximo_pid(); //obtener_proximo_pid es atomico, no me pisan otros hilos
-        
+
             t_proceso *proceso_hijo = crear_proceso(nuevo_pid, prioridad_hijo);
             proceso_hijo->path_instrucciones = strdup(path_archivo);
 
@@ -494,7 +485,7 @@ while(1){
                 //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
             }
             //el planificador de largo plazo lo agarra solo en su proximo ciclo y lo pasa a READY
-        
+
             free(path_archivo);
             //lucas(16/6): el padre NO cambia de estado, sigue en EXEC, pero la CPU igual se
             //desalojo (me mando su contexto y me pide el proximo pid), asi q le devuelvo
@@ -583,7 +574,7 @@ static void despachar_io_a_dispositivo(char *nombre_dispositivo, uint32_t pid, u
         }
     }
     pthread_mutex_unlock(&mutex_ios_conectadas);
-    //lucas(26/5): peroo si no hay un IO con ese nombre conectado, warning y nos vamos 
+    //lucas(26/5): peroo si no hay un IO con ese nombre conectado, warning y nos vamos
     if(socket_io == -1) {
         log_warning(logger, "No hay IO conectado para '%s' (PID %u)", nombre_dispositivo, pid);
         return;
@@ -815,14 +806,12 @@ void *atender_kernel_memory(void *sin_uso){
         case EXITO_LECTURA: {
             // Leemos en el mismo orden exacto en que empaqueta KM
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
-            uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
+            //uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
             char* datos_leidos = buffer_leer_string(&paquete.payload);
 
-            log_info(logger, "## KMem leyó con éxito el texto para el PID %u. Despachando a STDOUT...", pid);
+            log_debug(logger, "EXITO_LECTURA en PID %u. Despachando a STDOUT...", pid);
 
-            // Ahora sí llamamos a despachar pasándole el string real
             despachar_io_a_dispositivo("STDOUT", pid, 0, 0, datos_leidos);
-
             free(datos_leidos);
             break;
         }

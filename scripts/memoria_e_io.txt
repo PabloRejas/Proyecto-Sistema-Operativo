@@ -7,6 +7,8 @@ SET EAX 0
 SET EBX 4
 NOOP dirección lógica, tamaño
 STDIN EAX EBX
+NOOP dirección lógica, tamaño (debería mostrar lo mismo que se ingresó)
+STDOUT EAX EBX
 
 SET SI 0
 SET DI 4
