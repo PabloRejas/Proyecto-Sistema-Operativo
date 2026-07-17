@@ -5,7 +5,7 @@
 #include "ks_mutex.h"  
 #include "ks_proceso.h"    
 
-static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento_io, uint32_t argumento_km);
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, uint32_t pid, uint32_t argumento_io, uint32_t argumento_km);
 static void avisar_km_destruir_proceso(uint32_t pid);
 static int id_cpu_por_socket(int socket);
 static void quitar_de_bloqueados_por_fin_de_io(uint32_t pid);
@@ -186,7 +186,7 @@ while(1){
              * datos voy a hacer un "pasamanos" con IO y él me lo dará cuando lo
              * necesite
              */
-            despachar_io_a_dispositivo(dispositivo, proceso, argumento_io, argumento_km); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
+            despachar_io_a_dispositivo(dispositivo, proceso->pid, argumento_io, argumento_km); //lucas(26/5): busca añ IO conectado con ese nombre y le manda la peticion
 
             free(dispositivo);
             break;
@@ -364,7 +364,7 @@ while(1){
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
             uint32_t direccion_fisica = buffer_leer_uint32(&paquete.payload);
             uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
-            void *datos = ((uint8_t*)paquete.payload.stream) + paquete.payload.offset;
+            void *datos = malloc(tamanio); buffer_leer(&paquete.payload, datos, tamanio);
 
             Paquete peticion_escritura = { OP_ESCRIBIR_MEMORY_STICK };
             buffer_agregar_uint32(&peticion_escritura.payload, pid);
@@ -374,6 +374,8 @@ while(1){
             buffer_agregar_string(&peticion_escritura.payload, datos);
             enviar_a_kernel_memory(&peticion_escritura);
             liberar_paquete(&peticion_escritura);
+
+            free(datos);
 
             // EXITO_ESCRITURA y ERR_SEG_FAULT se manejan en otro lado
 
@@ -516,7 +518,7 @@ while(1){
 }
 }
 //.......................... funciones auxiliares ......................
-static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proceso, uint32_t argumento_io, uint32_t argumento_km){
+static void despachar_io_a_dispositivo(char *nombre_dispositivo, uint32_t pid, uint32_t argumento_io, uint32_t argumento_km){
     //lucas(26/5): tomamos el lock porq otra CPU puede estar agregando IOs en paralelo
     pthread_mutex_lock(&mutex_ios_conectadas);
     int socket_io = -1;
@@ -529,16 +531,28 @@ static void despachar_io_a_dispositivo(char *nombre_dispositivo, t_proceso *proc
     }
     pthread_mutex_unlock(&mutex_ios_conectadas);
     //lucas(26/5): peroo si no hay un IO con ese nombre conectado, warning y nos vamos 
-    if(socket_io == -1){
-        log_warning(logger, "No hay IO conectado para '%s' (PID %u)", nombre_dispositivo, proceso->pid);
+    if(socket_io == -1) {
+        log_warning(logger, "No hay IO conectado para '%s' (PID %u)", nombre_dispositivo, pid);
         return;
     }
+
     //lucas(26/5): le mandamos (PID, argumento), el IO sabe q hacer segun su tipo
     Paquete paquete_io;
-    crear_paquete(&paquete_io, SYSCALL_IO);
-    buffer_agregar_uint32(&paquete_io.payload, proceso->pid);
-    buffer_agregar_uint32(&paquete_io.payload, argumento_io);
-    buffer_agregar_uint32(&paquete_io.payload, argumento_km);
+    crear_paquete(&paquete_io, PETICION_IO);
+    buffer_agregar_uint32(&paquete_io.payload, pid);
+
+    if(!strcmp(nombre_dispositivo, "STDIN")) {
+        buffer_agregar_uint32(&paquete_io.payload, argumento_io);
+        buffer_agregar_uint32(&paquete_io.payload, argumento_km);
+    }
+    if(!strcmp(nombre_dispositivo, "STDOUT")) {
+        log_error(logger, "OJO: faltan cosas en STDOUT");
+        buffer_agregar_string(&paquete_io.payload, "");
+    }
+    if(!strcmp(nombre_dispositivo, "SLEEP")) {
+        buffer_agregar_uint32(&paquete_io.payload, argumento_io);
+    }
+
     enviar_paquete(socket_io, &paquete_io);
     liberar_paquete(&paquete_io);
 }
@@ -742,7 +756,10 @@ void *atender_kernel_memory(void *sin_uso){
             }
             break;
         }
-            default:
+        case EXITO_ESCRITURA:
+            log_debug(logger, "EXITO_ESCRITURA recibido de KM");
+            break;
+        default:
             log_warning(logger, "Operación desconocida del KM %d", paquete.operacion);
         }
         liberar_paquete(&paquete);

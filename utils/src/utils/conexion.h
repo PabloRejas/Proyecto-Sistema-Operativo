@@ -42,6 +42,8 @@ typedef enum{
     SYSCALL_MEM_FREE,
     SYSCALL_INIT_PROC,
 
+    PETICION_IO, // Marcos(17/7): Ex-SYSCALL_IO. Los separé porque se usaba de una manera entre CPU y KS y de otra entre KS e IO.
+                 //               Igual no importa mucho porque IO ni se fija el opcode xd
     IO_FINALIZADA, // INTERRUPCION
     IO_STDIN_FINALIZADA,
 
