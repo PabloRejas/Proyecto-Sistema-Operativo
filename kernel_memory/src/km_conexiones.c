@@ -43,7 +43,7 @@ bool atender_cliente(t_socket_e_ip cliente) {
     switch (handshake.operacion) {
         case HANDSHAKE_CPU: {
             uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
-            log_info(logger, "CPU ID: %d Conectada", id_cpu);
+            log_info(logger, "## CPU %d Conectada", id_cpu);
 
             uint32_t seg_max_size = tamanio_maximo_segmento;
 

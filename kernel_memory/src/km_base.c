@@ -899,7 +899,7 @@ bool escribir_memoria(uint32_t pid, uint32_t direccion_fisica, void* bytes_a_esc
     pthread_mutex_lock(&mutex_memoria);
 
     
-    log_info(logger, "## PID: %u - Escritura - Dir. Física Global: %u - Tamaño: %u", pid, direccion_fisica, tamanio);
+    log_info(logger, "## PID: %u - Escritura - Dir. Física: %u - Tamaño: %u", pid, direccion_fisica, tamanio);
     
     // Algoritmo de fragmentacion y acceso a memory sticks
     uint32_t dir_actual = direccion_fisica;
