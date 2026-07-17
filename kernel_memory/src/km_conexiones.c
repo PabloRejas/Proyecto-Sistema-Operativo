@@ -428,3 +428,22 @@ void avisar_bsod_a_modulos(void) {
         destruir_buffer(&aviso.payload);
     }
 }
+
+pthread_mutex_t mutex_envio_kernel_scheduler = PTHREAD_MUTEX_INITIALIZER;
+pthread_mutex_t mutex_envio_swap = PTHREAD_MUTEX_INITIALIZER;
+
+bool enviar_paquete_seguro(int socket, Paquete *paquete) {
+    if (socket == socket_kernel_scheduler && socket_kernel_scheduler != -1) {
+        pthread_mutex_lock(&mutex_envio_kernel_scheduler);
+        bool ok = (enviar_paquete)(socket, paquete);
+        pthread_mutex_unlock(&mutex_envio_kernel_scheduler);
+        return ok;
+    } else if (socket == socket_swap && socket_swap != -1) {
+        pthread_mutex_lock(&mutex_envio_swap);
+        bool ok = (enviar_paquete)(socket, paquete);
+        pthread_mutex_unlock(&mutex_envio_swap);
+        return ok;
+    } else {
+        return (enviar_paquete)(socket, paquete);
+    }
+}
