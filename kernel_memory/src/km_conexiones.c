@@ -378,8 +378,8 @@ static void manejar_lectura(int socket_cliente, Paquete* paquete){
         buffer_agregar_uint32(&respuesta.payload, 0); // No se leen bytes
     } else {
         buffer_agregar_uint32(&respuesta.payload, pid);           // 1. Mandamos el PID
-        //buffer_agregar_uint32(&respuesta.payload, tamanio);       // 2. Mandamos el tamaño
-        buffer_agregar_string(&respuesta.payload, (char*)datos_leidos); // 3. ¡Mandamos la data real!
+        buffer_agregar_uint32(&respuesta.payload, tamanio);       // 2. Mandamos el tamaño
+        buffer_agregar(&respuesta.payload, datos_leidos, tamanio); // 3. Mandamos la data real (bytes crudos, no es un C-string)
     }
     enviar_paquete(socket_cliente, &respuesta);
     destruir_buffer(&respuesta.payload);

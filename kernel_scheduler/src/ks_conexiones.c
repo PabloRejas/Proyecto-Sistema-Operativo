@@ -806,8 +806,10 @@ void *atender_kernel_memory(void *sin_uso){
         case EXITO_LECTURA: {
             // Leemos en el mismo orden exacto en que empaqueta KM
             uint32_t pid = buffer_leer_uint32(&paquete.payload);
-            //uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
-            char* datos_leidos = buffer_leer_string(&paquete.payload);
+            uint32_t tamanio = buffer_leer_uint32(&paquete.payload);
+            char* datos_leidos = malloc(tamanio + 1);
+            buffer_leer(&paquete.payload, datos_leidos, tamanio);
+            datos_leidos[tamanio] = '\0';
 
             log_debug(logger, "EXITO_LECTURA en PID %u. Despachando a STDOUT...", pid);
 
