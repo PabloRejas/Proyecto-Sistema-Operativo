@@ -47,13 +47,30 @@ bool atender_cliente(t_socket_e_ip cliente) {
 
             uint32_t seg_max_size = tamanio_maximo_segmento;
 
+            Paquete respuesta;
+            respuesta.operacion = HANDSHAKE_OK;
+            crear_buffer(&respuesta.payload); // ← ¡Obligatorio inicializar!
+            buffer_agregar_uint32(&respuesta.payload, seg_max_size);
+            
+            enviar_paquete(cliente.socket, &respuesta);
+            destruir_buffer(&respuesta.payload); // ← Cambiar liberar_paquete por destruir_buffer si no usaron crear_paquete
+            break;
+        }
+        /*
+        
+        case HANDSHAKE_CPU: {
+            uint32_t id_cpu = buffer_leer_uint32(&handshake.payload);
+            log_info(logger, "## CPU %d Conectada", id_cpu);
+
+            uint32_t seg_max_size = tamanio_maximo_segmento;
+
             // Enviarle a CPU el seg_max_size
             Paquete respuesta = { .operacion = HANDSHAKE_OK };
             buffer_agregar_uint32(&respuesta.payload, seg_max_size);
             enviar_paquete(cliente.socket, &respuesta);
             liberar_paquete(&respuesta);
             break;
-                            }
+        }*/
         case HANDSHAKE_KS:
             socket_kernel_scheduler = cliente.socket;
            log_info(logger, "## Kernel Scheduler Conectado - FD del socket: %d", socket_kernel_scheduler);
@@ -377,7 +394,9 @@ static void manejar_lectura(int socket_cliente, Paquete* paquete){
         log_error(logger, "## PID %u - SEGFAULT en lectura de memoria. Dir. Lógica: %u - Tamaño: %u", pid, direccion_logica, tamanio);
         buffer_agregar_uint32(&respuesta.payload, 0); // No se leen bytes
     } else {
-        buffer_agregar_uint32(&respuesta.payload, tamanio); // Agrego el tamaño
+        buffer_agregar_uint32(&respuesta.payload, pid);           // 1. Mandamos el PID
+        buffer_agregar_uint32(&respuesta.payload, tamanio);       // 2. Mandamos el tamaño
+        buffer_agregar_string(&respuesta.payload, (char*)datos_leidos); // 3. ¡Mandamos la data real!
     }
     enviar_paquete(socket_cliente, &respuesta);
     destruir_buffer(&respuesta.payload);
