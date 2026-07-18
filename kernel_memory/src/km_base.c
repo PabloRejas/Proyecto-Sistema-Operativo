@@ -1,4 +1,5 @@
 #include "km_base.h"
+#include "km_conexiones.h"
 #include <signal.h>
 #include <errno.h>
 
