@@ -95,10 +95,7 @@ void io_stdout(Paquete *paquete){
     log_info(logger, "## PID: %d - Inicio de IO", pid);
 
     // Loggear contenido a imprimir
-    log_info(logger, "## PID: %d - Contenido a imprimir: %s", pid, cadena);
-
-    // Imprimir cadena por pantalla
-    printf("%s\n", cadena);
+    log_info(logger, "## PID: %d - %s", pid, cadena);
 
     // Loggear fin de IO
     log_info(logger, "## PID: %d - Fin de IO", pid);
