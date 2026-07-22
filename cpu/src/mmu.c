@@ -174,8 +174,8 @@ static void pedir_escritura(uint32_t indice_ms, void *datos, uint32_t direccion,
 static void loggear_operacion(const char *accion, const TraduccionDeDireccion t, void *datos, uint32_t tamanio_total) {
     char *hex_string = mem_hexstring_plain(datos, tamanio_total);
     log_info(logger,
-            "PID: %u - Acción: %s - Dirección Física: %u:%u - Valor: %sh | \"%.*s\"",
-            cpu.pid, accion, t.nro_segmento, t.desplazamiento, hex_string, tamanio_total, (char*)datos);
+            "PID: %u - Acción: %s - Dirección Física: %u - Valor: %sh | \"%.*s\"",
+            cpu.pid, accion, t.dir_fisica, hex_string, tamanio_total, (char*)datos);
     free(hex_string);
 }
 
